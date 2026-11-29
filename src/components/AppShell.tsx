@@ -28,6 +28,8 @@ import { WarehouseAiAssistant } from './WarehouseAiAssistant';
 export type NavTab =
   | 'dashboard'
   | 'materials'
+  | 'incoming'
+  | 'outgoing'
   | 'depleted'
   | 'logbook'
   | 'users'
@@ -40,6 +42,7 @@ interface AppShellProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenTransaction: (defaultType: TransactionType) => void;
+  isStaffLevel?: boolean;
   criticalCount: number;
   canEdit?: boolean;
   canManageUsers?: boolean;
@@ -60,6 +63,8 @@ interface AppShellProps {
 const NAV_ITEMS: { id: NavTab; label: string; mobileLabel: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Beranda', icon: LayoutDashboard },
   { id: 'materials', label: 'Master Material', mobileLabel: 'Material', icon: Boxes },
+  { id: 'incoming', label: 'Material Masuk', mobileLabel: 'Masuk', icon: ArrowDownLeft },
+  { id: 'outgoing', label: 'Material Keluar', mobileLabel: 'Keluar', icon: ArrowUpRight },
   { id: 'depleted', label: 'Material Habis', mobileLabel: 'Habis', icon: PackageX },
   { id: 'logbook', label: 'Logbook Audit', mobileLabel: 'Logbook', icon: ClipboardList },
   { id: 'users', label: 'Kelola User', mobileLabel: 'User', icon: Users },
@@ -73,6 +78,7 @@ export function AppShell({
   theme,
   onToggleTheme,
   onOpenTransaction,
+  isStaffLevel = true,
   criticalCount,
   canManageUsers = false,
   userName,
@@ -89,7 +95,11 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const visibleNavItems = NAV_ITEMS.filter(
-    (n) => n.id !== 'depleted' && ((n.id !== 'users' && n.id !== 'activity') || canManageUsers)
+    (n) =>
+      n.id !== 'depleted' &&
+      n.id !== 'incoming' &&
+      n.id !== 'outgoing' &&
+      ((n.id !== 'users' && n.id !== 'activity') || canManageUsers)
   );
   const depletedCount = materials.filter((m) => Number(m.currentStock) <= 0).length;
   const currentTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Dashboard';
@@ -147,10 +157,6 @@ export function AppShell({
     const parentActive = activeTab === 'materials';
     const iconSize = collapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0';
     const goTab = (tab: NavTab) => (mobile ? handleSelectTab(tab) : onTabChange(tab));
-    const runTransaction = (type: TransactionType) => {
-      if (mobile) setMobileMenuOpen(false);
-      onOpenTransaction(type);
-    };
 
     const subItems = [
       {
@@ -158,16 +164,16 @@ export function AppShell({
         label: 'Material Masuk',
         icon: ArrowDownLeft,
         accent: 'text-emerald-600 dark:text-emerald-400',
-        active: false,
-        onClick: () => runTransaction('MASUK'),
+        active: activeTab === 'incoming',
+        onClick: () => goTab('incoming'),
       },
       {
         key: 'keluar',
         label: 'Material Keluar',
         icon: ArrowUpRight,
         accent: 'text-orange-600 dark:text-orange-400',
-        active: false,
-        onClick: () => runTransaction('KELUAR'),
+        active: activeTab === 'outgoing',
+        onClick: () => goTab('outgoing'),
       },
       {
         key: 'habis',
@@ -245,7 +251,9 @@ export function AppShell({
                 : 'ml-[1.375rem] pl-3 border-l border-slate-200 dark:border-gray-700 space-y-0.5'
             }
           >
-            {subItems.map((sub) => {
+            {subItems
+              .filter((sub) => isStaffLevel || sub.key === 'habis')
+              .map((sub) => {
               const SubIcon = sub.icon;
               return (
                 <button
@@ -360,7 +368,7 @@ export function AppShell({
               className="inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Catat Material</span>
+              <span>Catat Transaksi</span>
             </button>
           </div>
         </div>
@@ -528,7 +536,7 @@ export function AppShell({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Catat Material</span>
+                <span>Catat Transaksi</span>
               </button>
 
               <button

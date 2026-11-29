@@ -7,6 +7,7 @@ import { LoginView } from './components/LoginView';
 import { LogbookPage, type DeletedMaterialLog } from './components/LogbookPage';
 import { MaterialFormModal } from './components/MaterialFormModal';
 import { MaterialsView } from './components/MaterialsView';
+import { MaterialTransactionsView, type StockLogChanges } from './components/MaterialTransactionsView';
 import type { NotificationItem } from './components/NotificationBell';
 import { ProfilePanel } from './components/ProfilePanel';
 import { DepletedMaterialsView } from './components/DepletedMaterialsView';
@@ -76,6 +77,24 @@ function mapDeletedRow(row: any): DeletedMaterialLog {
     deletedBy: row.deleted_by_name ?? '',
     deletedAt: row.deleted_at ?? '',
   };
+}
+
+// Tanggal masuk yang dipilih di form disimpan sebagai waktu pencatatan riwayat.
+// Jika tanggalnya hari ini, biarkan database memakai waktu saat ini.
+function getEntryTimestamp(entryDate?: string): string | undefined {
+  if (!entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) return undefined;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (entryDate === today) return undefined;
+  const [y, m, d] = entryDate.split('-').map(Number);
+  return new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
+}
+
+function describeRpcError(error: { message?: string; code?: string }, fallback: string): string {
+  if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) {
+    return 'Fungsi database belum dipasang. Jalankan file stock_log_edit_delete.sql di Supabase SQL Editor.';
+  }
+  return error.message || fallback;
 }
 
 const IDLE_LIMIT_MINUTES = 30;
@@ -585,7 +604,7 @@ export default function App() {
   }, []);
 
   const handleCreateMaterial = useCallback(
-    async (input: CreateMaterialInput) => {
+    async (input: CreateMaterialInput & { entryDate?: string }) => {
       assertCanEdit();
 
       if (!supabase) {
@@ -596,6 +615,7 @@ export default function App() {
 
       const normalizedqcode = input.qcode.trim().toUpperCase();
       const qtyToAdd = Math.max(1, Number(input.currentStock ?? 1));
+      const entryTimestamp = getEntryTimestamp(input.entryDate);
 
       const existing = materials.find(
         (m) => m.qcode.trim().toUpperCase() === normalizedqcode
@@ -636,6 +656,7 @@ export default function App() {
             session?.user?.email?.split('@')[0] ||
             'Staf Gudang',
           notes: input.description?.trim() || 'Penambahan stok material masuk',
+          ...(entryTimestamp ? { created_at: entryTimestamp } : {}),
         });
 
         const updated = mapMaterialRow(updatedRow);
@@ -681,6 +702,33 @@ export default function App() {
       }
 
       const created = mapMaterialRow(data);
+
+      // Pastikan material baru punya catatan Material Masuk pertama (jika belum dibuat otomatis oleh database)
+      const { data: firstLog } = await supabase
+        .from('stock_logs')
+        .select('id')
+        .eq('material_id', created.id)
+        .limit(1);
+      if (!firstLog || firstLog.length === 0) {
+        await supabase.from('stock_logs').insert({
+          material_id: created.id,
+          material_qcode: created.qcode,
+          material_name: created.name,
+          material_unit: created.unit,
+          type: 'MASUK',
+          quantity: qtyToAdd,
+          stock_before: 0,
+          stock_after: qtyToAdd,
+          party: 'Material Baru',
+          pic:
+            profile?.fullName ||
+            profile?.username ||
+            session?.user?.email?.split('@')[0] ||
+            'Staf Gudang',
+          notes: input.description?.trim() || 'Material baru ditambahkan',
+          ...(entryTimestamp ? { created_at: entryTimestamp } : {}),
+        });
+      }
       setCustomNotifications((prev) => [
         {
           id: `added-${created.id}-${Date.now()}`,
@@ -866,6 +914,49 @@ export default function App() {
     [assertCanEdit, materials, profile, session, fetchWarehouseData, pushToast]
   );
 
+  const handleUpdateStockLog = useCallback(
+    async (log: StockLog, changes: StockLogChanges) => {
+      assertCanEdit();
+      if (!supabase) throw new Error('Konfigurasi Supabase belum terbaca.');
+
+      const { error } = await supabase.rpc('update_stock_log', {
+        p_log_id: String(log.id),
+        p_quantity: changes.quantity,
+        p_party: changes.party,
+        p_pic: changes.pic,
+        p_notes: changes.notes,
+        p_date: changes.date,
+      });
+      if (error) throw new Error(describeRpcError(error, 'Gagal memperbarui data transaksi.'));
+
+      await fetchWarehouseData();
+      pushToast(
+        'success',
+        'Perubahan disimpan',
+        `${log.materialqcode} — ${log.materialName} berhasil diperbarui.`
+      );
+    },
+    [assertCanEdit, fetchWarehouseData, pushToast]
+  );
+
+  const handleDeleteStockLog = useCallback(
+    async (log: StockLog) => {
+      assertCanEdit();
+      if (!supabase) throw new Error('Konfigurasi Supabase belum terbaca.');
+
+      const { error } = await supabase.rpc('delete_stock_log', { p_log_id: String(log.id) });
+      if (error) throw new Error(describeRpcError(error, 'Gagal menghapus data transaksi.'));
+
+      await fetchWarehouseData();
+      pushToast(
+        'success',
+        'Data dihapus',
+        `${log.materialqcode} — ${log.materialName} (${log.type === 'MASUK' ? '+' : '-'}${log.quantity} ${log.materialUnit}) dihapus dan stok dikoreksi.`
+      );
+    },
+    [assertCanEdit, fetchWarehouseData, pushToast]
+  );
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-300 text-sm font-medium">
@@ -990,6 +1081,32 @@ export default function App() {
               setMatModalOpen(true);
             }}
             onQuickTransaction={handleOpenTransaction}
+          />
+        )}
+
+        {activeTab === 'incoming' && isStaffLevel && (
+          <MaterialTransactionsView
+            type="MASUK"
+            logs={logs}
+            materials={materials}
+            isLoading={isLoading}
+            canEdit={canEdit}
+            onAdd={() => handleOpenTransaction('MASUK')}
+            onUpdateLog={handleUpdateStockLog}
+            onDeleteLog={handleDeleteStockLog}
+          />
+        )}
+
+        {activeTab === 'outgoing' && isStaffLevel && (
+          <MaterialTransactionsView
+            type="KELUAR"
+            logs={logs}
+            materials={materials}
+            isLoading={isLoading}
+            canEdit={canEdit}
+            onAdd={() => handleOpenTransaction('KELUAR')}
+            onUpdateLog={handleUpdateStockLog}
+            onDeleteLog={handleDeleteStockLog}
           />
         )}
 
