@@ -128,7 +128,7 @@ const TYPE_CONFIG = {
     addLabel: 'Catat Keluar',
     dateLabel: 'Tanggal keluar',
     partyLabel: 'Pengambil',
-    picLabel: 'Area pakai',
+    picLabel: 'Area Penggunaan',
     sign: '-',
     addBtn: 'bg-[#C2410C] hover:bg-[#9A3412]',
     qtyText: 'text-orange-700 dark:text-orange-400',
@@ -256,6 +256,8 @@ export function MaterialTransactionsView({
   const cfg = TYPE_CONFIG[type];
   // Pada Material Masuk, Sumber dan PIC dikunci (tidak bisa diubah dari form edit).
   const partyPicLocked = type === 'MASUK';
+  // Pada Material Keluar, QCODE dan Nama Material dikunci.
+  const identityLocked = type === 'KELUAR';
 
   const [query, setQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -478,7 +480,7 @@ export function MaterialTransactionsView({
     setFormName(log.materialName ?? '');
     setFormParty(log.party ?? '');
     setFormPic(log.pic ?? '');
-    setFormNotes(type === 'MASUK' ? log.notes ?? '' : '');
+    setFormNotes(type === 'MASUK' ? log.notes ?? '' : cleanNotes(log));
     setFormError('');
     setActionError('');
   };
@@ -508,13 +510,15 @@ export function MaterialTransactionsView({
       setFormError(`${cfg.dateLabel} wajib diisi.`);
       return;
     }
-    const newQcode = formQcode.trim().toUpperCase();
-    const newName = formName.trim();
-    if (!newQcode) {
+    const newQcode = identityLocked
+      ? (editing.materialqcode ?? '').trim()
+      : formQcode.trim().toUpperCase();
+    const newName = identityLocked ? (editing.materialName ?? '').trim() : formName.trim();
+    if (!identityLocked && !newQcode) {
       setFormError('QCODE wajib diisi.');
       return;
     }
-    if (!newName) {
+    if (!identityLocked && !newName) {
       setFormError('Nama material wajib diisi.');
       return;
     }
@@ -547,12 +551,14 @@ export function MaterialTransactionsView({
     }
 
     const newPic = partyPicLocked ? editing.pic || '-' : pic || '-';
+    const usageText = formNotes.trim();
+    const hadExitDate = EXIT_DATE_RE.test(editing.notes || '');
     const newNotes =
       type === 'MASUK'
-        ? formNotes.trim()
-        : dateChanged
-          ? withExitDate(editing.notes || '', formDate)
-          : editing.notes || '';
+        ? usageText
+        : hadExitDate || dateChanged
+          ? withExitDate(usageText, formDate)
+          : usageText;
 
     const unit = editing.materialUnit;
     const rows: DiffRow[] = [];
@@ -576,6 +582,9 @@ export function MaterialTransactionsView({
     }
     if (type === 'MASUK' && newNotes !== (editing.notes ?? '').trim()) {
       rows.push({ label: 'Keterangan', from: (editing.notes ?? '').trim() || '-', to: newNotes || '-' });
+    }
+    if (type === 'KELUAR' && usageText !== cleanNotes(editing)) {
+      rows.push({ label: 'Penggunaan', from: cleanNotes(editing) || '-', to: usageText || '-' });
     }
 
     if (rows.length === 0) {
@@ -1003,37 +1012,47 @@ export function MaterialTransactionsView({
             <div className="px-5 pb-4 space-y-3 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="edit-qcode" className={LABEL_CLASS}>
+                  <label htmlFor="edit-qcode" className={`${LABEL_CLASS} flex items-center gap-1`}>
                     QCODE
+                    {identityLocked && <Lock className="w-3 h-3" aria-label="Dikunci" />}
                   </label>
                   <input
                     id="edit-qcode"
                     type="text"
-                    required
+                    required={!identityLocked}
+                    readOnly={identityLocked}
+                    aria-readonly={identityLocked}
+                    title={identityLocked ? 'Dikunci, tidak dapat diubah' : undefined}
                     autoComplete="off"
                     value={formQcode}
                     onChange={(e) => setFormQcode(e.target.value)}
-                    className={`${INPUT_CLASS} font-mono font-semibold uppercase`}
+                    className={`${INPUT_CLASS} font-mono font-semibold uppercase ${identityLocked ? LOCKED_INPUT_CLASS : ''}`}
                   />
                 </div>
                 <div>
-                  <label htmlFor="edit-name" className={LABEL_CLASS}>
+                  <label htmlFor="edit-name" className={`${LABEL_CLASS} flex items-center gap-1`}>
                     Nama Material
+                    {identityLocked && <Lock className="w-3 h-3" aria-label="Dikunci" />}
                   </label>
                   <input
                     id="edit-name"
                     type="text"
-                    required
+                    required={!identityLocked}
+                    readOnly={identityLocked}
+                    aria-readonly={identityLocked}
+                    title={identityLocked ? 'Dikunci, tidak dapat diubah' : undefined}
                     autoComplete="off"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    className={INPUT_CLASS}
+                    className={`${INPUT_CLASS} ${identityLocked ? LOCKED_INPUT_CLASS : ''}`}
                   />
                 </div>
               </div>
-              <p className="-mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                Perubahan QCODE dan nama hanya berlaku pada catatan transaksi ini. Data master dan stok material tidak berubah.
-              </p>
+              {!identityLocked && (
+                <p className="-mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  Perubahan QCODE dan nama hanya berlaku pada catatan transaksi ini. Data master dan stok material tidak berubah.
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -1103,20 +1122,23 @@ export function MaterialTransactionsView({
                 </div>
               </div>
 
-              {type === 'MASUK' && (
-                <div>
-                  <label htmlFor="edit-notes" className={LABEL_CLASS}>
-                    Keterangan / Deskripsi
-                  </label>
-                  <textarea
-                    id="edit-notes"
-                    rows={6}
-                    value={formNotes}
-                    onChange={(e) => setFormNotes(e.target.value)}
-                    className="w-full min-h-[9rem] px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-              )}
+              <div>
+                <label htmlFor="edit-notes" className={LABEL_CLASS}>
+                  {type === 'MASUK' ? 'Keterangan / Deskripsi' : 'Penggunaan'}
+                </label>
+                <textarea
+                  id="edit-notes"
+                  rows={type === 'MASUK' ? 6 : 4}
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  placeholder={
+                    type === 'KELUAR' ? 'Opsional (contoh: perbaikan pompa, penggantian sensor)' : undefined
+                  }
+                  className={`w-full ${
+                    type === 'MASUK' ? 'min-h-[9rem]' : 'min-h-[6.5rem]'
+                  } px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20`}
+                />
+              </div>
 
               {formError && (
                 <div
