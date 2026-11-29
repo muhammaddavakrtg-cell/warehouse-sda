@@ -360,7 +360,7 @@ export function AppShell({
               className="inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Catat Transaksi</span>
+              <span>Catat Material</span>
             </button>
           </div>
         </div>
@@ -528,7 +528,7 @@ export function AppShell({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Catat Transaksi</span>
+                <span>Catat Material</span>
               </button>
 
               <button
