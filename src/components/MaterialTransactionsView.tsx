@@ -30,12 +30,12 @@ interface MaterialTransactionsViewProps {
   onAdd: () => void;
   onUpdateLog: (log: StockLog, changes: StockLogChanges) => Promise<void>;
   onDeleteLog: (log: StockLog) => Promise<void>;
-  onDeleteLogs?: (logs: StockLog[]) => Promise<BulkDeleteResult>;
+  onDeleteAllLogs?: () => Promise<BulkDeleteResult>;
 }
 
 export interface BulkDeleteResult {
   deleted: number;
-  failed: { log: StockLog; message: string }[];
+  failed: { id: string; message: string }[];
 }
 
 interface DiffRow {
@@ -244,7 +244,7 @@ export function MaterialTransactionsView({
   onAdd,
   onUpdateLog,
   onDeleteLog,
-  onDeleteLogs,
+  onDeleteAllLogs,
 }: MaterialTransactionsViewProps) {
   const cfg = TYPE_CONFIG[type];
 
@@ -611,21 +611,18 @@ export function MaterialTransactionsView({
   };
 
   const runBulkDelete = async () => {
-    if (!onDeleteLogs || filtered.length === 0) return;
+    if (!onDeleteAllLogs) return;
     setBusy(true);
     setBulkMessage('');
     try {
-      const result = await onDeleteLogs(filtered);
+      const result = await onDeleteAllLogs();
       if (result.failed.length === 0) {
         setBulkOpen(false);
       } else {
-        const sample = result.failed
-          .slice(0, 3)
-          .map((f) => `${f.log.materialqcode}: ${f.message}`)
-          .join(' | ');
+        const reasons = Array.from(new Set(result.failed.map((f) => f.message))).slice(0, 2);
         setBulkConfirmText('');
         setBulkMessage(
-          `${result.deleted} data terhapus, ${result.failed.length} data gagal dihapus. ${sample}`
+          `${result.deleted} data terhapus, ${result.failed.length} data gagal dihapus. ${reasons.join(' | ')}`
         );
       }
     } catch (err: any) {
@@ -745,16 +742,16 @@ export function MaterialTransactionsView({
             </div>
           )}
 
-          {canEdit && onDeleteLogs && (
+          {canEdit && onDeleteAllLogs && (
             <button
               type="button"
-              disabled={filtered.length === 0}
+              disabled={logs.length === 0}
               onClick={openBulkDelete}
-              title={`Hapus riwayat ${cfg.title.toLowerCase()} (ujicoba)`}
+              title="Hapus semua riwayat Material Masuk dan Keluar (ujicoba)"
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Hapus Riwayat</span>
+              <span>Hapus Semua Riwayat</span>
             </button>
           )}
 
@@ -1216,7 +1213,7 @@ export function MaterialTransactionsView({
         </Modal>
       )}
 
-      {bulkOpen && onDeleteLogs && (
+      {bulkOpen && onDeleteAllLogs && (
         <Modal
           labelledBy="bulk-delete-title"
           onClose={() => !busy && setBulkOpen(false)}
@@ -1225,26 +1222,24 @@ export function MaterialTransactionsView({
         >
           <ModalHeader
             id="bulk-delete-title"
-            title={`Hapus riwayat ${cfg.title.toLowerCase()}?`}
+            title="Hapus semua riwayat?"
             subtitle="Fitur ujicoba. Data yang dihapus tidak dapat dikembalikan"
             onClose={() => !busy && setBulkOpen(false)}
           />
           <div className="px-5 pb-4 space-y-3 overflow-y-auto">
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 px-3.5 py-2.5 text-sm">
-              <p className="font-semibold text-slate-900 dark:text-white tabular-nums">
-                {fmt(filtered.length)} transaksi akan dihapus
+              <p className="font-semibold text-slate-900 dark:text-white">
+                Seluruh riwayat Material Masuk dan Material Keluar akan dihapus
               </p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {hasFilter
-                  ? 'Hanya data yang tampil sesuai filter saat ini.'
-                  : `Seluruh riwayat ${cfg.title.toLowerCase()}.`}
+                Filter pencarian dan tanggal tidak berlaku. Semua data dihapus, termasuk yang belum tampil di daftar.
               </p>
             </div>
 
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              {type === 'MASUK'
-                ? 'Stok material dikoreksi otomatis: jumlah masuk akan dikurangkan dari stok. Transaksi yang membuat stok menjadi negatif (misalnya sudah ada material keluar) akan dilewati. Hapus riwayat Material Keluar lebih dulu bila perlu.'
-                : 'Stok material dikoreksi otomatis: jumlah keluar akan dikembalikan ke stok.'}
+              Stok material dikoreksi otomatis seperti hapus satuan: riwayat keluar dihapus lebih dulu
+              (stok dikembalikan), lalu riwayat masuk (stok dikurangkan). Proses bisa memakan waktu
+              bila datanya banyak, jangan tutup halaman sampai selesai.
             </p>
 
             <div>
@@ -1283,10 +1278,10 @@ export function MaterialTransactionsView({
             <button
               type="button"
               onClick={runBulkDelete}
-              disabled={busy || filtered.length === 0 || bulkConfirmText.trim() !== 'HAPUS'}
+              disabled={busy || bulkConfirmText.trim() !== 'HAPUS'}
               className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              {busy ? 'Menghapus...' : `Ya, hapus ${fmt(filtered.length)} data`}
+              {busy ? 'Menghapus...' : 'Ya, hapus semua riwayat'}
             </button>
           </div>
         </Modal>

@@ -957,23 +957,42 @@ export default function App() {
     [assertCanEdit, fetchWarehouseData, pushToast]
   );
 
-  const handleDeleteStockLogs = useCallback(
-    async (targets: StockLog[]): Promise<BulkDeleteResult> => {
+  const handleDeleteAllStockLogs = useCallback(
+    async (): Promise<BulkDeleteResult> => {
       assertCanEdit();
       if (!supabase) throw new Error('Konfigurasi Supabase belum terbaca.');
+
+      // Ambil semua id langsung dari database (per halaman 1000 baris),
+      // supaya data yang melebihi batas tampilan juga ikut terhapus.
+      const PAGE = 1000;
+      const fetchIds = async (type: 'KELUAR' | 'MASUK'): Promise<string[]> => {
+        const ids: string[] = [];
+        for (let from = 0; ; from += PAGE) {
+          const { data, error } = await supabase!
+            .from('stock_logs')
+            .select('id')
+            .eq('type', type)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, from + PAGE - 1);
+          if (error) throw new Error(describeRpcError(error, 'Gagal membaca riwayat transaksi.'));
+          const rows = data ?? [];
+          ids.push(...rows.map((r: any) => String(r.id)));
+          if (rows.length < PAGE) break;
+        }
+        return ids;
+      };
+
+      // Keluar dulu (stok kembali), baru masuk (stok berkurang) agar stok tidak negatif.
+      const targetIds = [...(await fetchIds('KELUAR')), ...(await fetchIds('MASUK'))];
 
       let deleted = 0;
       const failed: BulkDeleteResult['failed'] = [];
 
-      // Berurutan (terbaru dulu) memakai RPC yang sama dengan hapus satuan,
-      // sehingga stok dikoreksi dengan aturan yang sama.
-      for (const log of targets) {
-        const { error } = await supabase.rpc('delete_stock_log', { p_log_id: String(log.id) });
+      for (const id of targetIds) {
+        const { error } = await supabase.rpc('delete_stock_log', { p_log_id: id });
         if (error) {
-          failed.push({
-            log,
-            message: describeRpcError(error, 'Gagal menghapus data transaksi.'),
-          });
+          failed.push({ id, message: describeRpcError(error, 'Gagal menghapus data transaksi.') });
         } else {
           deleted += 1;
         }
@@ -1132,7 +1151,7 @@ export default function App() {
             onAdd={() => handleOpenTransaction('MASUK')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
-            onDeleteLogs={handleDeleteStockLogs}
+            onDeleteAllLogs={handleDeleteAllStockLogs}
           />
         )}
 
@@ -1147,7 +1166,7 @@ export default function App() {
             onAdd={() => handleOpenTransaction('KELUAR')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
-            onDeleteLogs={handleDeleteStockLogs}
+            onDeleteAllLogs={handleDeleteAllStockLogs}
           />
         )}
 
