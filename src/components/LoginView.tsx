@@ -50,6 +50,25 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: ReactNode }[] = [
 
 const FALLBACK_DOMAIN = 'gudang.local';
 
+// Penanda perangkat/browser yang pernah berhasil masuk (untuk sapaan "Selamat datang kembali")
+const VISITED_KEY = 'gudang-pernah-masuk';
+
+const hasVisitedBefore = (): boolean => {
+  try {
+    return window.localStorage.getItem(VISITED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const markVisited = () => {
+  try {
+    window.localStorage.setItem(VISITED_KEY, '1');
+  } catch {
+    // abaikan jika penyimpanan tidak tersedia
+  }
+};
+
 type LoginGroup = 'staff' | 'employee';
 interface PopupState {
   message: string;
@@ -166,6 +185,7 @@ const BENEFITS = [
 
 export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginViewProps) {
   const [mode, setMode] = useState<Mode>('login');
+  const [isReturning] = useState(hasVisitedBefore);
 
   // Bagian login: 'staff' = Admin & Staf, 'employee' = Karyawan
   const [group, setGroup] = useState<'staff' | 'employee'>('staff');
@@ -283,6 +303,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
             await supabase.auth.signOut();
             setPopup(getPopupFor('staff'));
           } else {
+            markVisited();
             await recordActivity('LOGIN');
           }
         }
@@ -376,6 +397,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
 
       if (data.session) {
         // Konfirmasi email nonaktif: user otomatis masuk, App.tsx akan menampilkan dashboard.
+        markVisited();
         await recordActivity('REGISTER');
         return;
       }
@@ -431,12 +453,19 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
       setIsSendingReset(false);
     }
   };
+
   const heading =
-    mode === 'login' ? 'Selamat datang kembali' : mode === 'register' ? 'Buat akun baru' : 'Lupa password?';
+    mode === 'login'
+      ? isReturning
+        ? 'Selamat datang kembali'
+        : 'Selamat datang'
+      : mode === 'register' ? 'Buat akun baru' : 'Lupa password?';
 
   const subtitle =
     mode === 'login'
-      ? 'Masuk untuk melanjutkan pekerjaan Anda.'
+      ? isReturning
+        ? 'Masuk untuk melanjutkan pekerjaan Anda.'
+        : 'Silakan masuk untuk mulai menggunakan sistem.'
       : mode === 'register'
         ? 'Lengkapi data di bawah ini.'
         : 'Reset password melalui email terdaftar';
@@ -800,4 +829,3 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
     </div>
   );
 }
-  
