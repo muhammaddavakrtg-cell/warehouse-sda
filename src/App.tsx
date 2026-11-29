@@ -616,9 +616,15 @@ export default function App() {
       );
 
       if (existing) {
+        const normalize = (v?: string) => (v || '').replace(/\s+/g, ' ').trim().toLowerCase();
         const existingDesc = (existing.description || '').trim();
         const incomingDesc = (input.description || '').trim();
-        if (existingDesc.toLowerCase() !== incomingDesc.toLowerCase()) {
+        if (normalize(existing.name) !== normalize(input.name)) {
+          throw new Error(
+            `Gagal: Qcode ${existing.qcode} sudah terdaftar dengan nama material: "${existing.name}"`
+          );
+        }
+        if (normalize(existingDesc) !== normalize(incomingDesc)) {
           throw new Error(
             `Gagal: Qcode ${existing.qcode} (${existing.name}) sudah terdaftar dengan deskripsi: "${existingDesc || '-'}"`
           );

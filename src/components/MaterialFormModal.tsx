@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import type {
   CreateMaterialInput,
   Material,
@@ -28,6 +28,59 @@ interface MaterialFormModalProps {
 
 const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
 
+// Samakan huruf besar-kecil dan spasi berlebih supaya perbedaan sepele tidak dianggap tidak sesuai.
+function normalizeText(value: string | undefined | null): string {
+  return (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setCopied(true);
+    } catch (err) {
+      console.error(err);
+      window.alert(`Gagal menyalin ${label.toLowerCase()}.`);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      aria-label={`Salin ${label.toLowerCase()}`}
+      title={`Salin ${label.toLowerCase()}`}
+      className="shrink-0 inline-flex items-center gap-1.5 min-h-[28px] px-2 rounded-lg border border-[#CBD5E1] dark:border-[#374151] text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+    >
+      {copied ? (
+        <Check className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+      ) : (
+        <Copy className="w-3 h-3 shrink-0" aria-hidden="true" />
+      )}
+      <span aria-live="polite">{copied ? 'Tersalin' : 'Salin'}</span>
+    </button>
+  );
+}
+
 function getTodayDateString(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -54,9 +107,12 @@ export function MaterialFormModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [mismatchPopup, setMismatchPopup] = useState<{
     qcode: string;
-    name: string;
+    existingName: string;
+    enteredName: string;
     existingDescription: string;
     enteredDescription: string;
+    nameDiffers: boolean;
+    descriptionDiffers: boolean;
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -158,6 +214,7 @@ export function MaterialFormModal({
 
     const normalizedQcode = qcode.trim().toUpperCase();
     const trimmedDesc = description.trim();
+    const trimmedName = name.trim();
 
     const existingMaterial = materials.find(
       (m) =>
@@ -167,12 +224,18 @@ export function MaterialFormModal({
 
     if (existingMaterial) {
       const existingDesc = (existingMaterial.description || '').trim();
-      if (existingDesc.toLowerCase() !== trimmedDesc.toLowerCase()) {
+      const existingName = (existingMaterial.name || '').trim();
+      const nameDiffers = normalizeText(existingName) !== normalizeText(trimmedName);
+      const descriptionDiffers = normalizeText(existingDesc) !== normalizeText(trimmedDesc);
+      if (nameDiffers || descriptionDiffers) {
         setMismatchPopup({
           qcode: existingMaterial.qcode,
-          name: existingMaterial.name,
+          existingName: existingName || '(Tidak ada nama sebelumnya)',
+          enteredName: trimmedName,
           existingDescription: existingDesc || '(Tidak ada deskripsi sebelumnya)',
           enteredDescription: trimmedDesc,
+          nameDiffers,
+          descriptionDiffers,
         });
         return;
       }
@@ -426,15 +489,26 @@ export function MaterialFormModal({
           onClick={() => setMismatchPopup(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-1">
               <h3 id="desc-mismatch-title" className="font-display text-base font-bold text-red-700 dark:text-red-400">
-                Gagal Mencatat Material Masuk — Deskripsi Tidak Sesuai
+                Gagal Mencatat Material Masuk —{' '}
+                {mismatchPopup.nameDiffers && mismatchPopup.descriptionDiffers
+                  ? 'Nama dan Deskripsi Tidak Sesuai'
+                  : mismatchPopup.nameDiffers
+                    ? 'Nama Material Tidak Sesuai'
+                    : 'Deskripsi Tidak Sesuai'}
               </h3>
               <p className="text-xs text-[#334155] dark:text-[#D1D5DB]">
-                Qcode ini sudah terdaftar dengan deskripsi material yang berbeda. Berikut data yang sebelumnya diinput:
+                Qcode ini sudah terdaftar dengan{' '}
+                {mismatchPopup.nameDiffers && mismatchPopup.descriptionDiffers
+                  ? 'nama dan deskripsi material'
+                  : mismatchPopup.nameDiffers
+                    ? 'nama material'
+                    : 'deskripsi material'}{' '}
+                yang berbeda. Berikut data yang sebelumnya diinput:
               </p>
             </div>
 
@@ -445,15 +519,35 @@ export function MaterialFormModal({
                   {mismatchPopup.qcode}
                 </dd>
               </div>
-              <div className="px-3.5 py-2.5 flex justify-between gap-3">
-                <dt className="font-semibold text-[#475569] dark:text-[#9CA3AF] shrink-0">Nama Material</dt>
-                <dd className="font-semibold text-[#0F172A] dark:text-[#F9FAFB] text-right">
-                  {mismatchPopup.name}
+
+              <div className="px-3.5 py-2.5 space-y-1">
+                <dt className="flex items-center justify-between gap-2 font-semibold text-[#475569] dark:text-[#9CA3AF]">
+                  <span className="flex items-center gap-2 min-w-0">
+                    Nama Material Sebelumnya
+                    {mismatchPopup.nameDiffers && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                        Berbeda
+                      </span>
+                    )}
+                  </span>
+                  <CopyButton text={mismatchPopup.existingName} label="Nama material" />
+                </dt>
+                <dd className="font-semibold text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">
+                  {mismatchPopup.existingName}
                 </dd>
               </div>
+
               <div className="px-3.5 py-2.5 space-y-1">
-                <dt className="font-semibold text-[#475569] dark:text-[#9CA3AF]">
-                  Deskripsi Material Sebelumnya
+                <dt className="flex items-center justify-between gap-2 font-semibold text-[#475569] dark:text-[#9CA3AF]">
+                  <span className="flex items-center gap-2 min-w-0">
+                    Deskripsi Material Sebelumnya
+                    {mismatchPopup.descriptionDiffers && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                        Berbeda
+                      </span>
+                    )}
+                  </span>
+                  <CopyButton text={mismatchPopup.existingDescription} label="Deskripsi material" />
                 </dt>
                 <dd className="font-medium text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">
                   {mismatchPopup.existingDescription}
