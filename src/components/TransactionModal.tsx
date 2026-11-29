@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Check,
-  Search,
-  X,
-} from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import type {
   Material,
   StockTransactionInput,
@@ -24,15 +18,17 @@ interface TransactionModalProps {
 
 const MAX_SUGGESTIONS = 8;
 
+// Modal ini khusus untuk Material Keluar (Material Masuk lewat form material).
+const TX_TYPE: TransactionType = 'KELUAR';
+
 export function TransactionModal({
   isOpen,
-  initialType,
   initialMaterialId,
   materials,
   onClose,
   onSubmit,
 }: TransactionModalProps) {
-  const [type, setType] = useState<TransactionType>(initialType);
+  const type = TX_TYPE;
   const [materialId, setMaterialId] = useState<string>('');
   const [materialSearch, setMaterialSearch] = useState<string>('');
   const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
@@ -46,7 +42,6 @@ export function TransactionModal({
 
   useEffect(() => {
     if (isOpen) {
-      setType(initialType);
       const preselected =
         (initialMaterialId && materials.find((m) => m.id === initialMaterialId)) ||
         null;
@@ -60,7 +55,7 @@ export function TransactionModal({
       setErrorMsg('');
       setConfirmOpen(false);
     }
-  }, [isOpen, initialType, initialMaterialId, materials]);
+  }, [isOpen, initialMaterialId, materials]);
 
   const selectedMaterial = useMemo(
     () => materials.find((m) => m.id === materialId) ?? null,
@@ -86,12 +81,10 @@ export function TransactionModal({
   const currentStock = selectedMaterial?.currentStock ?? 0;
   const projectedStock =
     selectedMaterial && Number.isFinite(parsedQty) && parsedQty > 0
-      ? type === 'MASUK'
-        ? currentStock + parsedQty
-        : currentStock - parsedQty
+      ? currentStock - parsedQty
       : currentStock;
 
-  const isInsufficient = type === 'KELUAR' && projectedStock < 0;
+  const isInsufficient = projectedStock < 0;
 
   const isFormValid =
     Boolean(selectedMaterial) &&
@@ -99,7 +92,7 @@ export function TransactionModal({
     parsedQty > 0 &&
     !isInsufficient &&
     party.trim().length > 0 &&
-    (type === 'MASUK' || pic.trim().length > 0);
+    pic.trim().length > 0;
 
   const adjustQuantity = (delta: number) => {
     const base = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 0;
@@ -150,13 +143,11 @@ export function TransactionModal({
       return;
     }
     if (!party.trim()) {
-      setErrorMsg(
-        type === 'MASUK' ? 'Pemasok / Asal wajib diisi.' : 'Penerima / Divisi wajib diisi.'
-      );
+      setErrorMsg('Nama pengambil wajib diisi.');
       return;
     }
-    if (type === 'KELUAR' && !pic.trim()) {
-      setErrorMsg('Nama PIC / Pengambil wajib diisi.');
+    if (!pic.trim()) {
+      setErrorMsg('Area penggunaan wajib diisi.');
       return;
     }
 
@@ -190,39 +181,6 @@ export function TransactionModal({
         </div>
 
         <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface-2 border border-line">
-            <button
-              type="button"
-              onClick={() => {
-                setType('MASUK');
-                setErrorMsg('');
-              }}
-              className={`min-h-[38px] inline-flex items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                type === 'MASUK'
-                  ? 'bg-in text-white shadow-xs'
-                  : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              <ArrowDownLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Material Masuk</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setType('KELUAR');
-                setErrorMsg('');
-              }}
-              className={`min-h-[38px] inline-flex items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                type === 'KELUAR'
-                  ? 'bg-out text-white shadow-xs'
-                  : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Material Keluar</span>
-            </button>
-          </div>
-
           <div className="relative">
             <label
               htmlFor="tx-material-search"
@@ -367,7 +325,7 @@ export function TransactionModal({
                 htmlFor="tx-party"
                 className="block text-xs font-bold text-ink-soft mb-1"
               >
-                {type === 'MASUK' ? 'Pemasok / Asal *' : 'Penerima / Divisi *'}
+                Pengambil *
               </label>
               <input
                 id="tx-party"
@@ -378,9 +336,7 @@ export function TransactionModal({
                   setParty(e.target.value);
                   setErrorMsg('');
                 }}
-                placeholder={
-                  type === 'MASUK' ? 'Contoh: PT Sumber Jaya' : 'Contoh: Divisi Maintenance'
-                }
+                placeholder="Nama pengambil"
                 className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-line bg-surface-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
@@ -390,18 +346,18 @@ export function TransactionModal({
                 htmlFor="tx-pic"
                 className="block text-xs font-bold text-ink-soft mb-1"
               >
-                {type === 'MASUK' ? 'PIC / Penerima' : 'PIC / Pengambil *'}
+                Area Penggunaan *
               </label>
               <input
                 id="tx-pic"
                 type="text"
-                required={type === 'KELUAR'}
+                required
                 value={pic}
                 onChange={(e) => {
                   setPic(e.target.value);
                   setErrorMsg('');
                 }}
-                placeholder="Nama petugas / pengambil"
+                placeholder="Contoh: Area Produksi"
                 className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-line bg-surface-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
@@ -412,14 +368,14 @@ export function TransactionModal({
               htmlFor="tx-notes"
               className="block text-xs font-bold text-ink-soft mb-1"
             >
-              Catatan / Keterangan
+              Penggunaan
             </label>
             <input
               id="tx-notes"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Opsional (nomor surat jalan, keperluan, dll.)"
+              placeholder="Opsional (contoh: perbaikan pompa, penggantian sensor)"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-line bg-surface-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
@@ -444,20 +400,10 @@ export function TransactionModal({
             <button
               type="submit"
               disabled={isSubmitting || !isFormValid}
-              className={`flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl text-sm font-bold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
-                type === 'MASUK'
-                  ? 'bg-in hover:brightness-110'
-                  : 'bg-out hover:brightness-110'
-              }`}
+              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl text-sm font-bold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-out hover:brightness-110"
             >
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>
-                {isSubmitting
-                  ? 'Menyimpan...'
-                  : type === 'MASUK'
-                    ? 'Input Material Masuk'
-                    : 'Keluar Material'}
-              </span>
+              <span>{isSubmitting ? 'Menyimpan...' : 'Keluar Material'}</span>
             </button>
           </div>
         </form>
@@ -477,10 +423,10 @@ export function TransactionModal({
           >
             <div className="space-y-1">
               <h3 id="tx-confirm-title" className="font-display text-base font-bold text-ink">
-                Konfirmasi {type === 'MASUK' ? 'Material Masuk' : 'Material Keluar'}
+                Konfirmasi Material Keluar
               </h3>
               <p className="text-sm text-ink-soft">
-                Apakah data {type === 'MASUK' ? 'material masuk' : 'material keluar'} ini sudah sesuai?
+                Apakah data material keluar ini sudah sesuai?
               </p>
             </div>
 
@@ -496,20 +442,21 @@ export function TransactionModal({
               <div className="flex justify-between gap-3 px-3.5 py-2">
                 <dt className="text-ink-soft">Jumlah</dt>
                 <dd className="font-mono font-bold text-ink tabular-nums">
-                  {type === 'MASUK' ? '+' : '-'}
-                  {formatNumber(parsedQty)} {selectedMaterial.unit}
+                  -{formatNumber(parsedQty)} {selectedMaterial.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 px-3.5 py-2">
-                <dt className="text-ink-soft">
-                  {type === 'MASUK' ? 'Pemasok / Asal' : 'Penerima / Divisi'}
-                </dt>
+                <dt className="text-ink-soft">Pengambil</dt>
                 <dd className="font-semibold text-ink text-right">{party.trim()}</dd>
               </div>
-              {pic.trim() && (
+              <div className="flex justify-between gap-3 px-3.5 py-2">
+                <dt className="text-ink-soft">Area Penggunaan</dt>
+                <dd className="font-semibold text-ink text-right">{pic.trim()}</dd>
+              </div>
+              {notes.trim() && (
                 <div className="flex justify-between gap-3 px-3.5 py-2">
-                  <dt className="text-ink-soft">PIC</dt>
-                  <dd className="font-semibold text-ink text-right">{pic.trim()}</dd>
+                  <dt className="text-ink-soft">Penggunaan</dt>
+                  <dd className="font-semibold text-ink text-right">{notes.trim()}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-3 px-3.5 py-2">
@@ -532,11 +479,7 @@ export function TransactionModal({
                 type="button"
                 onClick={executeSubmit}
                 disabled={isSubmitting}
-                className={`min-h-[40px] px-4 rounded-xl text-xs font-bold text-white transition-colors disabled:opacity-50 cursor-pointer ${
-                  type === 'MASUK'
-                    ? 'bg-in hover:brightness-110'
-                    : 'bg-out hover:brightness-110'
-                }`}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-bold text-white transition-colors disabled:opacity-50 cursor-pointer bg-out hover:brightness-110"
               >
                 {isSubmitting ? 'Menyimpan...' : 'Ya, Sudah Sesuai'}
               </button>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes,
   Edit3,
@@ -35,7 +35,51 @@ const STATUS_TABS: { id: StockStatus | 'ALL'; label: string }[] = [
   { id: 'HABIS', label: 'Habis' },
 ];
 
-const DESCRIPTION_PREVIEW_LIMIT = 70;
+interface DescriptionCellProps {
+  text: string;
+  onReadMore: () => void;
+}
+
+// Deskripsi dibatasi 2 baris. Tombol "baca selengkapnya" hanya muncul
+// kalau teks memang terpotong, dan dihitung ulang saat lebar layar berubah
+// (desktop, tablet, HP).
+function DescriptionCell({ text, onReadMore }: DescriptionCellProps) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [isClamped, setIsClamped] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const measure = () => setIsClamped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+
+  return (
+    <div>
+      <p
+        ref={textRef}
+        className="text-xs text-ink-soft leading-relaxed line-clamp-2 break-words"
+      >
+        {text}
+      </p>
+      {isClamped && (
+        <button
+          type="button"
+          onClick={onReadMore}
+          className="mt-0.5 text-xs font-semibold text-brand hover:underline cursor-pointer"
+        >
+          baca selengkapnya
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function MaterialsView({
   materials,
@@ -91,24 +135,7 @@ export function MaterialsView({
     if (!desc) {
       return <span className="text-ink-soft">-</span>;
     }
-
-    if (desc.length <= DESCRIPTION_PREVIEW_LIMIT) {
-      return <p className="text-xs text-ink-soft">{desc}</p>;
-    }
-
-    const truncated = desc.slice(0, DESCRIPTION_PREVIEW_LIMIT).trimEnd();
-    return (
-      <p className="text-xs text-ink-soft leading-relaxed">
-        {truncated}...{' '}
-        <button
-          type="button"
-          onClick={() => setSelectedMaterial(item)}
-          className="font-semibold text-brand hover:underline cursor-pointer"
-        >
-          baca deskripsi lengkap
-        </button>
-      </p>
-    );
+    return <DescriptionCell text={desc} onReadMore={() => setSelectedMaterial(item)} />;
   };
 
   return (
@@ -249,29 +276,27 @@ export function MaterialsView({
                       <h3 className="mt-0.5 font-display font-normal text-base leading-snug">
                         {item.name}
                       </h3>
-                      <p className="mt-1 text-xs text-ink-soft">
-                        UoM: <span className="font-mono">{item.unit || '-'}</span>
-                      </p>
                       <div className="mt-1">{renderDescriptionPreview(item)}</div>
                     </div>
                     <StockStatusBadge status={status} />
                   </div>
 
-                  <div className="flex items-baseline justify-between py-2.5 px-3.5 rounded-xl bg-surface-2 border border-line">
+                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3.5 rounded-xl bg-surface-2 border border-line">
+                    <div>
+                      <span className="text-xs text-ink-soft">Min. Stok</span>
+                      <p className="text-sm font-mono font-bold tabular-nums">
+                        {formatNumber(item.minStock)}
+                      </p>
+                    </div>
                     <div>
                       <span className="text-xs text-ink-soft">Stok Saat Ini</span>
-                      <p className="text-xl font-display font-extrabold tabular-nums">
-                        {formatNumber(item.currentStock)}{' '}
-                        <span className="text-sm font-semibold text-ink-soft">
-                          {item.unit}
-                        </span>
+                      <p className="text-xl font-display font-extrabold tabular-nums leading-tight">
+                        {formatNumber(item.currentStock)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-xs text-ink-soft">Batas Min.</span>
-                      <p className="text-sm font-mono font-bold tabular-nums">
-                        {formatNumber(item.minStock)} {item.unit}
-                      </p>
+                      <span className="text-xs text-ink-soft">UoM</span>
+                      <p className="text-sm font-mono font-bold">{item.unit || '-'}</p>
                     </div>
                   </div>
 
@@ -310,9 +335,9 @@ export function MaterialsView({
                   <tr className="border-b border-line bg-surface-2 text-xs font-bold text-ink-soft">
                     <th className="py-3.5 px-4 whitespace-nowrap">Qcode dan Nama Material</th>
                     <th className="py-3.5 px-4">Deskripsi Material</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Unit of Measure (UoM)</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Stok Saat Ini</th>
                     <th className="py-3.5 px-4 text-right whitespace-nowrap">Min. Stok</th>
+                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Stok Saat Ini</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Unit of Measure (UoM)</th>
                     <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
                     {!readOnly && <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>}
                   </tr>
@@ -332,17 +357,14 @@ export function MaterialsView({
                         <td className="py-3.5 px-4 max-w-xs">
                           {renderDescriptionPreview(item)}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-xs font-semibold whitespace-nowrap text-ink-soft">
-                          {item.unit || '-'}
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-ink-soft">
+                          {formatNumber(item.minStock)}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
-                          {formatNumber(item.currentStock)}{' '}
-                          <span className="text-xs font-normal text-ink-soft">
-                            {item.unit}
-                          </span>
+                          {formatNumber(item.currentStock)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-ink-soft">
-                          {formatNumber(item.minStock)} {item.unit}
+                        <td className="py-3.5 px-4 font-mono text-xs font-semibold whitespace-nowrap text-ink-soft">
+                          {item.unit || '-'}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <StockStatusBadge status={status} />
