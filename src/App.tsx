@@ -991,11 +991,33 @@ export default function App() {
 
       for (const id of targetIds) {
         const { error } = await supabase.rpc('delete_stock_log', { p_log_id: id });
-        if (error) {
-          failed.push({ id, message: describeRpcError(error, 'Gagal menghapus data transaksi.') });
-        } else {
+        if (!error) {
           deleted += 1;
+          continue;
         }
+
+        // Transaksi milik material yang sudah dihapus tidak bisa lewat fungsi stok
+        // (tidak ada stok yang perlu dikoreksi), jadi baris riwayatnya dihapus langsung.
+        if (/material sudah tidak ada/i.test(error.message ?? '')) {
+          const { data: removed, error: directError } = await supabase
+            .from('stock_logs')
+            .delete()
+            .eq('id', id)
+            .select('id');
+          if (!directError && removed && removed.length > 0) {
+            deleted += 1;
+            continue;
+          }
+          failed.push({
+            id,
+            message: directError
+              ? describeRpcError(directError, 'Gagal menghapus data transaksi.')
+              : 'Database menolak penghapusan langsung (izin/RLS). Hapus lewat Supabase SQL Editor.',
+          });
+          continue;
+        }
+
+        failed.push({ id, message: describeRpcError(error, 'Gagal menghapus data transaksi.') });
       }
 
       await fetchWarehouseData();
