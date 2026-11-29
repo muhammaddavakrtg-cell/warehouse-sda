@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Lock,
   Pencil,
   Plus,
   Search,
@@ -18,6 +19,9 @@ export interface StockLogChanges {
   pic: string;
   notes: string;
   date: string | null;
+  // Hanya diisi bila diubah. Mengubah catatan transaksi ini, bukan data master material.
+  materialqcode?: string;
+  materialName?: string;
 }
 
 interface MaterialTransactionsViewProps {
@@ -58,6 +62,9 @@ const EXIT_DATE_RE = /Tanggal Keluar:\s*(\d{4}-\d{2}-\d{2})/;
 const LABEL_CLASS = 'block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1';
 const INPUT_CLASS =
   'w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/15';
+
+const LOCKED_INPUT_CLASS =
+  '!bg-slate-100 dark:!bg-slate-800/30 !text-slate-500 dark:!text-slate-400 cursor-not-allowed focus:!ring-0 focus:!border-slate-200 dark:focus:!border-slate-700/70';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -247,6 +254,8 @@ export function MaterialTransactionsView({
   onDeleteAllLogs,
 }: MaterialTransactionsViewProps) {
   const cfg = TYPE_CONFIG[type];
+  // Pada Material Masuk, Sumber dan PIC dikunci (tidak bisa diubah dari form edit).
+  const partyPicLocked = type === 'MASUK';
 
   const [query, setQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -260,6 +269,8 @@ export function MaterialTransactionsView({
   const [formParty, setFormParty] = useState('');
   const [formPic, setFormPic] = useState('');
   const [formNotes, setFormNotes] = useState('');
+  const [formQcode, setFormQcode] = useState('');
+  const [formName, setFormName] = useState('');
   const [formError, setFormError] = useState('');
 
   const [confirmEdit, setConfirmEdit] = useState<{
@@ -463,6 +474,8 @@ export function MaterialTransactionsView({
     setEditing(log);
     setFormQty(String(log.quantity));
     setFormDate(getLogDate(log));
+    setFormQcode(log.materialqcode ?? '');
+    setFormName(log.materialName ?? '');
     setFormParty(log.party ?? '');
     setFormPic(log.pic ?? '');
     setFormNotes(type === 'MASUK' ? log.notes ?? '' : '');
@@ -495,13 +508,26 @@ export function MaterialTransactionsView({
       setFormError(`${cfg.dateLabel} wajib diisi.`);
       return;
     }
+    const newQcode = formQcode.trim().toUpperCase();
+    const newName = formName.trim();
+    if (!newQcode) {
+      setFormError('QCODE wajib diisi.');
+      return;
+    }
+    if (!newName) {
+      setFormError('Nama material wajib diisi.');
+      return;
+    }
+    const qcodeChanged = newQcode !== (editing.materialqcode ?? '').trim();
+    const nameChanged = newName !== (editing.materialName ?? '').trim();
+
     const party = formParty.trim();
     const pic = formPic.trim();
-    if (!party) {
+    if (!partyPicLocked && !party) {
       setFormError(`${cfg.partyLabel} wajib diisi.`);
       return;
     }
-    if (type === 'KELUAR' && !pic) {
+    if (!partyPicLocked && type === 'KELUAR' && !pic) {
       setFormError(`${cfg.picLabel} wajib diisi.`);
       return;
     }
@@ -520,7 +546,7 @@ export function MaterialTransactionsView({
       return;
     }
 
-    const newPic = pic || '-';
+    const newPic = partyPicLocked ? editing.pic || '-' : pic || '-';
     const newNotes =
       type === 'MASUK'
         ? formNotes.trim()
@@ -530,16 +556,22 @@ export function MaterialTransactionsView({
 
     const unit = editing.materialUnit;
     const rows: DiffRow[] = [];
+    if (qcodeChanged) {
+      rows.push({ label: 'QCODE', from: editing.materialqcode || '-', to: newQcode });
+    }
+    if (nameChanged) {
+      rows.push({ label: 'Nama Material', from: editing.materialName || '-', to: newName });
+    }
     if (qty !== oldQty) {
       rows.push({ label: 'Jumlah', from: `${fmt(oldQty)} ${unit}`, to: `${fmt(qty)} ${unit}` });
     }
     if (dateChanged) {
       rows.push({ label: cfg.dateLabel, from: formatDate(oldDate), to: formatDate(formDate) });
     }
-    if (party !== (editing.party ?? '')) {
+    if (!partyPicLocked && party !== (editing.party ?? '')) {
       rows.push({ label: cfg.partyLabel, from: editing.party || '-', to: party });
     }
-    if (newPic !== (editing.pic || '-')) {
+    if (!partyPicLocked && newPic !== (editing.pic || '-')) {
       rows.push({ label: cfg.picLabel, from: editing.pic || '-', to: newPic });
     }
     if (type === 'MASUK' && newNotes !== (editing.notes ?? '').trim()) {
@@ -560,6 +592,8 @@ export function MaterialTransactionsView({
         pic: newPic,
         notes: newNotes,
         date: type === 'MASUK' && dateChanged ? formDate : null,
+        ...(qcodeChanged ? { materialqcode: newQcode } : {}),
+        ...(nameChanged ? { materialName: newName } : {}),
       },
       rows,
       impact:
@@ -958,7 +992,7 @@ export function MaterialTransactionsView({
       )}
 
       {editing && (
-        <Modal labelledBy="edit-log-title" onClose={() => setEditing(null)}>
+        <Modal labelledBy="edit-log-title" onClose={() => setEditing(null)} maxWidth="max-w-xl">
           <ModalHeader
             id="edit-log-title"
             title={`Edit ${cfg.title}`}
@@ -967,7 +1001,39 @@ export function MaterialTransactionsView({
           />
           <form onSubmit={handleEditSubmit} className="flex flex-col min-h-0">
             <div className="px-5 pb-4 space-y-3 overflow-y-auto">
-              <MaterialSummary qcode={editing.materialqcode} name={editing.materialName} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="edit-qcode" className={LABEL_CLASS}>
+                    QCODE
+                  </label>
+                  <input
+                    id="edit-qcode"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={formQcode}
+                    onChange={(e) => setFormQcode(e.target.value)}
+                    className={`${INPUT_CLASS} font-mono font-semibold uppercase`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-name" className={LABEL_CLASS}>
+                    Nama Material
+                  </label>
+                  <input
+                    id="edit-name"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+              <p className="-mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                Perubahan QCODE dan nama hanya berlaku pada catatan transaksi ini. Data master dan stok material tidak berubah.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -1002,29 +1068,37 @@ export function MaterialTransactionsView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="edit-party" className={LABEL_CLASS}>
+                  <label htmlFor="edit-party" className={`${LABEL_CLASS} flex items-center gap-1`}>
                     {cfg.partyLabel}
+                    {partyPicLocked && <Lock className="w-3 h-3" aria-label="Dikunci" />}
                   </label>
                   <input
                     id="edit-party"
                     type="text"
-                    required
+                    required={!partyPicLocked}
+                    readOnly={partyPicLocked}
+                    aria-readonly={partyPicLocked}
+                    title={partyPicLocked ? 'Dikunci, tidak dapat diubah' : undefined}
                     value={formParty}
                     onChange={(e) => setFormParty(e.target.value)}
-                    className={INPUT_CLASS}
+                    className={`${INPUT_CLASS} ${partyPicLocked ? LOCKED_INPUT_CLASS : ''}`}
                   />
                 </div>
                 <div>
-                  <label htmlFor="edit-pic" className={LABEL_CLASS}>
+                  <label htmlFor="edit-pic" className={`${LABEL_CLASS} flex items-center gap-1`}>
                     {cfg.picLabel}
+                    {partyPicLocked && <Lock className="w-3 h-3" aria-label="Dikunci" />}
                   </label>
                   <input
                     id="edit-pic"
                     type="text"
-                    required={type === 'KELUAR'}
+                    required={!partyPicLocked && type === 'KELUAR'}
+                    readOnly={partyPicLocked}
+                    aria-readonly={partyPicLocked}
+                    title={partyPicLocked ? 'Dikunci, tidak dapat diubah' : undefined}
                     value={formPic}
                     onChange={(e) => setFormPic(e.target.value)}
-                    className={INPUT_CLASS}
+                    className={`${INPUT_CLASS} ${partyPicLocked ? LOCKED_INPUT_CLASS : ''}`}
                   />
                 </div>
               </div>
@@ -1032,14 +1106,14 @@ export function MaterialTransactionsView({
               {type === 'MASUK' && (
                 <div>
                   <label htmlFor="edit-notes" className={LABEL_CLASS}>
-                    Keterangan
+                    Keterangan / Deskripsi
                   </label>
                   <textarea
                     id="edit-notes"
-                    rows={2}
+                    rows={6}
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-white resize-none transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6]"
+                    className="w-full min-h-[9rem] px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               )}

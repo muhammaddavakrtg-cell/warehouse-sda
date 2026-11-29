@@ -935,11 +935,34 @@ export default function App() {
       });
       if (error) throw new Error(describeRpcError(error, 'Gagal memperbarui data transaksi.'));
 
+      // QCODE / nama pada catatan transaksi (salinan teks di stock_logs, bukan data master).
+      const labelUpdates: Record<string, string> = {};
+      if (changes.materialqcode !== undefined) labelUpdates.material_qcode = changes.materialqcode;
+      if (changes.materialName !== undefined) labelUpdates.material_name = changes.materialName;
+
+      if (Object.keys(labelUpdates).length > 0) {
+        const { data: labelRows, error: labelError } = await supabase
+          .from('stock_logs')
+          .update(labelUpdates)
+          .eq('id', String(log.id))
+          .select('id');
+        if (labelError || !labelRows || labelRows.length === 0) {
+          await fetchWarehouseData();
+          throw new Error(
+            `Perubahan lain sudah tersimpan, tetapi QCODE/Nama gagal disimpan. ${
+              labelError
+                ? describeRpcError(labelError, 'Terjadi kesalahan database.')
+                : 'Database menolak perubahan langsung (izin/RLS).'
+            }`
+          );
+        }
+      }
+
       await fetchWarehouseData();
       pushToast(
         'success',
         'Perubahan disimpan',
-        `${log.materialqcode} — ${log.materialName} berhasil diperbarui.`
+        `${changes.materialqcode ?? log.materialqcode} — ${changes.materialName ?? log.materialName} berhasil diperbarui.`
       );
     },
     [assertCanEdit, fetchWarehouseData, pushToast]
