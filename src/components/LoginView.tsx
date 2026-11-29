@@ -96,10 +96,67 @@ const ALLOWED_EMAIL_DOMAINS = [
 ];
 
 const INPUT_CLASS =
-  'w-full h-14 px-4 rounded-xl text-[17px] border border-slate-400 dark:border-slate-500 bg-surface text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand';
-const LABEL_CLASS = 'block text-base font-semibold mb-2 text-ink';
+  'w-full h-14 lg:h-11 2xl:h-14 px-4 rounded-xl text-[17px] lg:text-[15px] 2xl:text-[17px] border border-slate-400 dark:border-slate-500 bg-surface text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand';
+const LABEL_CLASS =
+  'block text-base lg:text-sm 2xl:text-base font-semibold mb-2 lg:mb-1.5 2xl:mb-2 text-ink';
 const PRIMARY_BTN_CLASS =
-  'w-full h-14 px-4 rounded-xl text-[17px] font-bold bg-brand text-brand-ink hover:brightness-110 disabled:opacity-60 transition cursor-pointer';
+  'w-full h-14 lg:h-11 2xl:h-14 px-4 rounded-xl text-[17px] lg:text-[15px] 2xl:text-[17px] font-bold bg-brand text-brand-ink hover:brightness-110 disabled:opacity-60 transition cursor-pointer';
+
+const EyeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M17.94 17.94A10.5 10.5 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 4.06-5.06" />
+    <path d="M9.9 4.24A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a18.6 18.6 0 0 1-2.16 3.19" />
+    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+    <path d="M2 2l20 20" />
+  </svg>
+);
+
+interface PasswordInputProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  autoComplete?: string;
+  minLength?: number;
+}
+
+// Input password dengan tombol mata untuk menampilkan/menyembunyikan isinya
+function PasswordInput({ id, value, onChange, placeholder, autoComplete, minLength }: PasswordInputProps) {
+  const [visible, setVisible] = useState(false);
+  const label = visible ? 'Sembunyikan password' : 'Tampilkan password';
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        type={visible ? 'text' : 'password'}
+        required
+        minLength={minLength}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={`${INPUT_CLASS} pr-12`}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={label}
+        aria-pressed={visible}
+        title={label}
+        className="absolute inset-y-0 right-0 flex items-center px-4 text-ink-soft hover:text-ink cursor-pointer"
+      >
+        {visible ? <EyeOffIcon /> : <EyeIcon />}
+      </button>
+    </div>
+  );
+}
 
 const BENEFITS = [
   'Cari dan lihat stok material kapan saja',
@@ -385,25 +442,27 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         : 'Reset password melalui email terdaftar';
 
   const tabClass = (active: boolean) =>
-    `min-h-[52px] py-3 rounded-lg text-base font-semibold transition cursor-pointer ${
-      active ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+    `min-h-[52px] lg:min-h-[42px] 2xl:min-h-[52px] py-3 lg:py-2 2xl:py-3 rounded-lg text-base lg:text-sm 2xl:text-base font-semibold transition cursor-pointer ${
+      active
+        ? 'bg-surface text-ink shadow-sm dark:bg-white dark:text-slate-900'
+        : 'text-ink-soft hover:text-ink dark:text-slate-300 dark:hover:text-white'
     }`;
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-surface-2 text-ink">
-      <section className="lg:flex-[1.1] bg-[#1B3A8F] dark:bg-[#0F1F4D] text-white px-6 py-5 lg:p-14 flex flex-col lg:justify-between gap-8">
+      <section className="lg:flex-[1.1] bg-[#1B3A8F] dark:bg-[#0F1F4D] text-white px-6 py-5 lg:p-10 2xl:p-14 flex flex-col lg:justify-between gap-8">
         <div className="flex items-center gap-3 sm:gap-4">
           <BrandLogo className="w-12 h-12 sm:w-16 sm:h-16 shrink-0" />
-          <span className="font-display text-base sm:text-xl lg:text-2xl font-extrabold leading-none whitespace-nowrap">
+          <span className="font-display text-base sm:text-xl lg:text-xl 2xl:text-2xl font-extrabold leading-none whitespace-nowrap">
             Inventory Material SD Plant
           </span>
         </div>
 
         <div className="hidden lg:block">
-          <h1 className="font-display text-[54px] leading-[1.1] font-extrabold tracking-tight max-w-xl">
+          <h1 className="font-display lg:text-[38px] 2xl:text-[54px] leading-[1.1] font-extrabold tracking-tight max-w-xl">
             Stok gudang terbaca dalam satu layar.
           </h1>
-          <ul className="mt-9 space-y-4 text-xl font-medium">
+          <ul className="mt-9 lg:mt-7 2xl:mt-9 space-y-4 lg:space-y-3 2xl:space-y-4 text-xl lg:text-base 2xl:text-xl font-medium">
             {BENEFITS.map((text) => (
               <li key={text} className="flex items-center gap-3">
                 <svg
@@ -426,16 +485,16 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
           </ul>
         </div>
 
-        <p className="hidden lg:block text-base text-blue-100">Khusus karyawan SD Plant</p>
+        <p className="hidden lg:block text-base lg:text-sm 2xl:text-base text-blue-100">Khusus karyawan SD Plant</p>
       </section>
 
-      <section className="flex-1 flex items-center justify-center px-5 py-8 sm:p-12">
-        <div className="w-full max-w-[460px]">
+      <section className="flex-1 flex items-center justify-center px-5 py-8 sm:p-12 lg:p-8 2xl:p-12">
+        <div className="w-full max-w-[460px] lg:max-w-[400px] 2xl:max-w-[460px]">
         <div className="flex justify-end mb-4">
           <div
             role="group"
             aria-label="Pilihan tema"
-            className="inline-flex p-0.5 rounded-xl bg-[#DCE3EE] dark:bg-surface border border-line"
+            className="inline-flex p-0.5 rounded-xl bg-[#DCE3EE] dark:bg-slate-800 border border-line"
           >
             {THEME_OPTIONS.map((opt) => (
               <button
@@ -447,8 +506,8 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
                 title={opt.label}
                 className={`flex items-center justify-center w-8 h-7 rounded-lg transition cursor-pointer ${
                   themeMode === opt.value
-                    ? 'bg-surface text-ink shadow-sm'
-                    : 'text-ink-soft hover:text-ink'
+                    ? 'bg-surface text-ink shadow-sm dark:bg-white dark:text-slate-900'
+                    : 'text-ink-soft hover:text-ink dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
                 {opt.icon}
@@ -457,9 +516,9 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
           </div>
         </div>
 
-        <div className="mb-6">
-          <h2 className="font-display text-[34px] font-extrabold tracking-tight">{heading}</h2>
-          <p className="mt-1.5 text-[17px] text-ink-soft">{subtitle}</p>
+        <div className="mb-6 lg:mb-5 2xl:mb-6">
+          <h2 className="font-display text-[34px] lg:text-[28px] 2xl:text-[34px] font-extrabold tracking-tight">{heading}</h2>
+          <p className="mt-1.5 text-[17px] lg:text-[15px] 2xl:text-[17px] text-ink-soft">{subtitle}</p>
         </div>
 
         {(!supabase || !isSupabaseConfigured) && (
@@ -491,7 +550,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         )}
 
         {mode === 'login' && (
-          <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-xl bg-[#DCE3EE] dark:bg-surface border border-line">
+          <div className="grid grid-cols-2 gap-1 p-1 mb-5 lg:mb-4 2xl:mb-5 rounded-xl bg-[#DCE3EE] dark:bg-slate-800 border border-line">
             <button
               type="button"
               onClick={() => switchGroup('staff')}
@@ -510,7 +569,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         )}
 
         {mode === 'login' && (
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4 lg:space-y-3.5 2xl:space-y-4">
             <div>
               <label htmlFor="login-username" className={LABEL_CLASS}>
                 Username / E-mail
@@ -543,15 +602,12 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
                   Lupa password?
                 </button>
               </div>
-              <input
+              <PasswordInput
                 id="login-password"
-                type="password"
-                required
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={setPassword}
                 placeholder="••••••••"
-                className={INPUT_CLASS}
               />
             </div>
 
@@ -577,7 +633,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         )}
 
         {mode === 'register' && (
-          <form onSubmit={handleRegister} className="space-y-4">
+          <form onSubmit={handleRegister} className="space-y-4 lg:space-y-3.5 2xl:space-y-4">
             <div>
               <label htmlFor="reg-fullname" className={LABEL_CLASS}>
                 Nama Lengkap
@@ -632,16 +688,13 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
               <label htmlFor="reg-password" className={LABEL_CLASS}>
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="reg-password"
-                type="password"
-                required
                 minLength={6}
-                autoComplete="off"
+                autoComplete="new-password"
                 value={regPassword}
-                onChange={(e) => setRegPassword(e.target.value)}
+                onChange={setRegPassword}
                 placeholder="Masukkan password"
-                className={INPUT_CLASS}
               />
             </div>
 
@@ -649,16 +702,13 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
               <label htmlFor="reg-confirm" className={LABEL_CLASS}>
                 Konfirmasi Password
               </label>
-              <input
+              <PasswordInput
                 id="reg-confirm"
-                type="password"
-                required
                 minLength={6}
-                autoComplete="off"
+                autoComplete="new-password"
                 value={regConfirm}
-                onChange={(e) => setRegConfirm(e.target.value)}
+                onChange={setRegConfirm}
                 placeholder="Masukkan ulang password"
-                className={INPUT_CLASS}
               />
             </div>
 
@@ -685,7 +735,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         )}
 
         {mode === 'forgot' && (
-          <form onSubmit={handleForgotPassword} className="space-y-4">
+          <form onSubmit={handleForgotPassword} className="space-y-4 lg:space-y-3.5 2xl:space-y-4">
             <div>
               <label htmlFor="reset-email" className={LABEL_CLASS}>
                 Email Terdaftar
