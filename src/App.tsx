@@ -14,7 +14,6 @@ import { DepletedMaterialsView } from './components/DepletedMaterialsView';
 import { UserManagementPanel } from './components/UserManagementPanel';
 import { ToastContainer } from './components/ToastContainer';
 import { TransactionModal } from './components/TransactionModal';
-import { WarehouseAiAssistant } from './components/WarehouseAiAssistant';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   getAccessRoleLabel,
@@ -79,8 +78,6 @@ function mapDeletedRow(row: any): DeletedMaterialLog {
   };
 }
 
-// Tanggal masuk yang dipilih di form disimpan sebagai waktu pencatatan riwayat.
-// Jika tanggalnya hari ini, biarkan database memakai waktu saat ini.
 function getEntryTimestamp(entryDate?: string): string | undefined {
   if (!entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) return undefined;
   const now = new Date();
@@ -124,7 +121,6 @@ export default function App() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  // Selama pengecekan level akun saat login, tetap tampilkan halaman login (tanpa kedip dashboard)
   const [loginGuard, setLoginGuard] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -234,7 +230,6 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  // Pantau perubahan tema sistem (HP/PC)
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => setSystemDark(media.matches);
@@ -251,7 +246,6 @@ export default function App() {
     }
   }, []);
 
-  // Dipakai tombol tema di dalam aplikasi: balik terang <-> gelap
   const toggleTheme = useCallback(() => {
     changeThemeMode(theme === 'dark' ? 'light' : 'dark');
   }, [theme, changeThemeMode]);
@@ -337,8 +331,6 @@ export default function App() {
   }, [session]);
 
   const canEdit = Boolean(profile?.canEdit);
-  // Karyawan hanya melihat dan mencari stok material.
-  // Dashboard, logbook, unduhan, tambah/edit material dan catat transaksi khusus Admin & Staf.
   const isStaffLevel = profile?.role === 'admin' || profile?.role === 'staff';
   const canExport = isStaffLevel;
 
@@ -399,7 +391,6 @@ export default function App() {
         )
       );
 
-      // Riwayat material habis yang dihapus (hanya terbaca oleh Admin/Staf)
       try {
         const delRes = await supabase
           .from('material_deletion_log')
@@ -459,7 +450,7 @@ export default function App() {
 
     const markActive = () => {
       const now = Date.now();
-      if (now - lastWrite < 5000) return; // hemat penulisan
+      if (now - lastWrite < 5000) return;
       lastWrite = now;
       try {
         window.localStorage.setItem(ACTIVITY_KEY, String(now));
@@ -481,7 +472,6 @@ export default function App() {
       }
     };
 
-    // cek langsung saat web dibuka; kalau belum lewat batas, tandai aktif
     checkIdle();
     if (!readLast() || Date.now() - readLast() < IDLE_LIMIT_MS) {
       lastWrite = 0;
@@ -649,7 +639,7 @@ export default function App() {
           quantity: qtyToAdd,
           stock_before: stockBefore,
           stock_after: stockAfter,
-          party: 'Penambahan Stok (qcode Terdaftar)',
+          party: 'Penambahan Stok (QCODE Terdaftar)',
           pic:
             profile?.fullName ||
             profile?.username ||
@@ -696,14 +686,13 @@ export default function App() {
 
       if (error) {
         if (error.message?.includes('materials_qcode_key')) {
-          throw new Error(`qcode "${normalizedqcode}" sudah terdaftar. Gunakan menu Edit/Restock atau masukkan qcode berbeda.`);
+          throw new Error(`QCODE "${normalizedqcode}" sudah terdaftar. Gunakan menu Edit/Restock atau masukkan QCODE berbeda.`);
         }
         throw new Error(error.message || 'Gagal menambahkan material.');
       }
 
       const created = mapMaterialRow(data);
 
-      // Pastikan material baru punya catatan Material Masuk pertama (jika belum dibuat otomatis oleh database)
       const { data: firstLog } = await supabase
         .from('stock_logs')
         .select('id')
@@ -998,9 +987,9 @@ export default function App() {
   return (
     <>
       <AppShell
-      materials={materials}
-     logs={logs}
-     onQuickRestock={(materialId) => handleOpenTransaction('MASUK', materialId)}
+        materials={materials}
+        logs={logs}
+        onQuickRestock={(materialId) => handleOpenTransaction('MASUK', materialId)}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         theme={theme}
@@ -1091,6 +1080,7 @@ export default function App() {
             materials={materials}
             isLoading={isLoading}
             canEdit={canEdit}
+            canExport={canExport}
             onAdd={() => handleOpenTransaction('MASUK')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
@@ -1104,6 +1094,7 @@ export default function App() {
             materials={materials}
             isLoading={isLoading}
             canEdit={canEdit}
+            canExport={canExport}
             onAdd={() => handleOpenTransaction('KELUAR')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
@@ -1227,7 +1218,7 @@ export default function App() {
         </div>
       )}
 
-  <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
   );
 }

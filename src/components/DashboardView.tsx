@@ -94,7 +94,6 @@ export function DashboardView({
   const outOfStockItems = materials.filter(
     (m) => getStockStatus(m.currentStock, m.minStock) === 'HABIS'
   );
-  const safeCount = totalMaterials - lowStockItems.length - outOfStockItems.length;
   const todayLogs = logs.filter((l) => isToday(l.createdAt));
 
   const criticalItems = sortMaterialsByUrgency(
@@ -102,13 +101,6 @@ export function DashboardView({
   );
 
   const recentLogs = logs.slice(0, 6);
-
-  const pct = (n: number) => (totalMaterials > 0 ? (n / totalMaterials) * 100 : 0);
-  const healthParts = [
-    { key: 'aman', label: 'Aman', count: safeCount, bar: 'bg-ok', dot: 'bg-ok' },
-    { key: 'menipis', label: 'Perlu restock', count: lowStockItems.length, bar: 'bg-warn', dot: 'bg-warn' },
-    { key: 'habis', label: 'Habis', count: outOfStockItems.length, bar: 'bg-out', dot: 'bg-out' },
-  ];
 
   if (isLoading) {
     return (
@@ -118,7 +110,6 @@ export function DashboardView({
             <div key={i} className="h-32 rounded-2xl bg-surface border border-line" />
           ))}
         </div>
-        <div className="h-24 rounded-2xl bg-surface border border-line" />
         <div className="h-72 rounded-2xl bg-surface border border-line" />
       </div>
     );
@@ -161,40 +152,6 @@ export function DashboardView({
           tone="ok"
           onClick={onNavigateLogbook}
         />
-      </section>
-
-      <section aria-label="Kondisi stok" className="rounded-2xl bg-surface border border-line p-4 sm:p-5">
-        <div className="flex items-baseline justify-between gap-3 flex-wrap">
-          <h2 className="font-display text-lg font-bold">Kondisi stok</h2>
-          <p className="text-sm sm:text-base text-ink-soft tabular-nums">
-            <strong className="text-ink">{formatNumber(safeCount)}</strong> dari{' '}
-            {formatNumber(totalMaterials)} material dalam kondisi aman
-          </p>
-        </div>
-
-        {totalMaterials > 0 && (
-          <div
-            role="img"
-            aria-label={`Aman ${safeCount}, perlu restock ${lowStockItems.length}, habis ${outOfStockItems.length}`}
-            className="mt-4 flex h-3.5 w-full overflow-hidden rounded-full bg-surface-2"
-          >
-            {healthParts.map((p) =>
-              p.count > 0 ? (
-                <span key={p.key} className={p.bar} style={{ width: `${pct(p.count)}%` }} />
-              ) : null
-            )}
-          </div>
-        )}
-
-        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm sm:text-base">
-          {healthParts.map((p) => (
-            <li key={p.key} className="inline-flex items-center gap-2 text-ink-soft">
-              <span className={`w-3 h-3 rounded-full ${p.dot}`} aria-hidden="true" />
-              {p.label}
-              <strong className="text-ink tabular-nums">{formatNumber(p.count)}</strong>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5 items-start">

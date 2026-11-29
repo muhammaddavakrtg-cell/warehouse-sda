@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { Material, StockLog, TransactionType } from '../types/warehouse';
 
 export interface StockLogChanges {
@@ -7,7 +17,6 @@ export interface StockLogChanges {
   party: string;
   pic: string;
   notes: string;
-  /** yyyy-mm-dd. Hanya dikirim untuk Material Masuk saat tanggal diubah. */
   date: string | null;
 }
 
@@ -17,6 +26,7 @@ interface MaterialTransactionsViewProps {
   materials: Material[];
   isLoading?: boolean;
   canEdit: boolean;
+  canExport?: boolean;
   onAdd: () => void;
   onUpdateLog: (log: StockLog, changes: StockLogChanges) => Promise<void>;
   onDeleteLog: (log: StockLog) => Promise<void>;
@@ -39,15 +49,13 @@ interface StockImpact {
 const PAGE_SIZE = 25;
 const EXIT_DATE_RE = /Tanggal Keluar:\s*(\d{4}-\d{2}-\d{2})/;
 
-const LABEL_CLASS = 'block text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1.5';
+const LABEL_CLASS = 'block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1';
 const INPUT_CLASS =
-  'w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-4 focus:ring-blue-500/10';
+  'w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/15';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// Tanggal yang ditampilkan: Material Keluar memakai "Tanggal Keluar" di catatan, selainnya waktu pencatatan
 const getLogDate = (log: StockLog): string => {
   if (log.type === 'KELUAR') {
     const match = EXIT_DATE_RE.exec(log.notes || '');
@@ -90,27 +98,37 @@ const cleanNotes = (log: StockLog) =>
 const TYPE_CONFIG = {
   MASUK: {
     title: 'Material Masuk',
-    description: 'Riwayat material yang masuk ke gudang beserta tanggalnya.',
-    addLabel: 'Tambah Material Masuk',
+    slug: 'material-masuk',
+    description: 'Riwayat material masuk ke gudang.',
+    addLabel: 'Tambah Masuk',
     dateLabel: 'Tanggal masuk',
     partyLabel: 'Sumber',
-    picLabel: 'PIC / penginput',
+    picLabel: 'PIC',
     sign: '+',
     addBtn: 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500',
     qtyText: 'text-emerald-700 dark:text-emerald-400',
   },
   KELUAR: {
     title: 'Material Keluar',
-    description: 'Riwayat material yang diambil dari gudang beserta tanggalnya.',
-    addLabel: 'Catat Material Keluar',
+    slug: 'material-keluar',
+    description: 'Riwayat material keluar dari gudang.',
+    addLabel: 'Catat Keluar',
     dateLabel: 'Tanggal keluar',
-    partyLabel: 'Nama pengambil',
-    picLabel: 'Area penggunaan',
+    partyLabel: 'Pengambil',
+    picLabel: 'Area pakai',
     sign: '-',
     addBtn: 'bg-[#C2410C] hover:bg-[#9A3412]',
     qtyText: 'text-orange-700 dark:text-orange-400',
   },
 } as const;
+
+function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function Modal({
   children,
@@ -144,11 +162,21 @@ function Modal({
   );
 }
 
-function ModalHeader({ id, title, subtitle, onClose }: { id: string; title: string; subtitle?: string; onClose: () => void }) {
+function ModalHeader({
+  id,
+  title,
+  subtitle,
+  onClose,
+}: {
+  id: string;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
+    <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
       <div>
-        <h2 id={id} className="font-display text-[17px] font-bold leading-tight text-slate-900 dark:text-white">
+        <h2 id={id} className="font-display text-base font-bold leading-tight text-slate-900 dark:text-white">
           {title}
         </h2>
         {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
@@ -157,9 +185,9 @@ function ModalHeader({ id, title, subtitle, onClose }: { id: string; title: stri
         type="button"
         onClick={onClose}
         aria-label="Tutup"
-        className="w-9 h-9 -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+        className="w-8 h-8 -mr-1.5 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
       >
-        <X className="w-[18px] h-[18px]" aria-hidden="true" />
+        <X className="w-4 h-4" aria-hidden="true" />
       </button>
     </div>
   );
@@ -167,9 +195,11 @@ function ModalHeader({ id, title, subtitle, onClose }: { id: string; title: stri
 
 function MaterialSummary({ qcode, name }: { qcode: string; name: string }) {
   return (
-    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 px-4 py-3">
-      <p className="text-[11px] font-mono font-semibold tracking-wide text-slate-500 dark:text-slate-400">{qcode}</p>
-      <p className="mt-0.5 text-[15px] font-semibold leading-snug text-slate-900 dark:text-white">{name}</p>
+    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 px-3.5 py-2.5">
+      <p className="text-[11px] font-mono font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+        {qcode}
+      </p>
+      <p className="mt-0.5 text-sm font-semibold leading-snug text-slate-900 dark:text-white">{name}</p>
     </div>
   );
 }
@@ -178,7 +208,7 @@ function StockImpactBox({ impact }: { impact: StockImpact }) {
   const negative = impact.to < 0;
   return (
     <div
-      className={`rounded-xl border px-4 py-3 text-[13px] ${
+      className={`rounded-xl border px-3.5 py-2.5 text-xs ${
         negative
           ? 'bg-red-50 border-red-100 dark:bg-red-950/40 dark:border-red-900/60'
           : 'bg-slate-50 border-slate-200/70 dark:bg-slate-800/50 dark:border-slate-700/50'
@@ -189,7 +219,7 @@ function StockImpactBox({ impact }: { impact: StockImpact }) {
         <span>
           {fmt(impact.from)} {impact.unit}
         </span>
-        <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+        <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
         <span className={negative ? 'text-red-600 dark:text-red-400' : ''}>
           {fmt(impact.to)} {impact.unit}
         </span>
@@ -204,6 +234,7 @@ export function MaterialTransactionsView({
   materials,
   isLoading = false,
   canEdit,
+  canExport = true,
   onAdd,
   onUpdateLog,
   onDeleteLog,
@@ -214,8 +245,8 @@ export function MaterialTransactionsView({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
 
-  // Dialog edit
   const [editing, setEditing] = useState<StockLog | null>(null);
   const [formQty, setFormQty] = useState('');
   const [formDate, setFormDate] = useState('');
@@ -224,7 +255,6 @@ export function MaterialTransactionsView({
   const [formNotes, setFormNotes] = useState('');
   const [formError, setFormError] = useState('');
 
-  // Dialog konfirmasi
   const [confirmEdit, setConfirmEdit] = useState<{
     log: StockLog;
     changes: StockLogChanges;
@@ -251,6 +281,7 @@ export function MaterialTransactionsView({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return typeLogs.filter((l) => {
+      if (l.type !== type) return false;
       const date = getLogDate(l);
       if (dateFrom && date < dateFrom) return false;
       if (dateTo && date > dateTo) return false;
@@ -259,11 +290,15 @@ export function MaterialTransactionsView({
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [typeLogs, query, dateFrom, dateTo]);
+  }, [typeLogs, type, query, dateFrom, dateTo]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [query, dateFrom, dateTo, type]);
+
+  useEffect(() => {
+    setDownloadMenuOpen(false);
+  }, [type]);
 
   const stats = useMemo(() => {
     const thisMonth = toDateInput(new Date()).slice(0, 7);
@@ -276,7 +311,130 @@ export function MaterialTransactionsView({
 
   const hasFilter = Boolean(query || dateFrom || dateTo);
 
-  // Esc menutup dialog paling atas
+  const handleDownloadCsv = () => {
+    const rowsToExport = filtered.filter((l) => l.type === type);
+    if (rowsToExport.length === 0) return;
+
+    const headers = [
+      'Jenis',
+      cfg.dateLabel,
+      'QCODE',
+      'Nama Material',
+      'Jumlah',
+      'Satuan',
+      'Stok Awal',
+      'Stok Akhir',
+      cfg.partyLabel,
+      cfg.picLabel,
+      'Keterangan',
+    ];
+
+    const csvLines = [
+      headers.join(','),
+      ...rowsToExport.map((log) => {
+        const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
+        const cells = [
+          cfg.title,
+          getLogDate(log) || '-',
+          log.materialqcode,
+          log.materialName,
+          `${cfg.sign}${log.quantity}`,
+          log.materialUnit,
+          log.stockBefore,
+          log.stockAfter,
+          log.party || '-',
+          log.pic || '-',
+          notes || '-',
+        ];
+        return cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',');
+      }),
+    ];
+
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `laporan-${cfg.slug}-${toDateInput(new Date())}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setDownloadMenuOpen(false);
+  };
+
+  const handleDownloadPdf = () => {
+    const rowsToExport = filtered.filter((l) => l.type === type);
+    if (rowsToExport.length === 0) return;
+
+    const printWindow = window.open('', '_blank', 'width=960,height=680');
+    if (!printWindow) {
+      window.alert('Izinkan pop-up browser untuk mengunduh PDF.');
+      return;
+    }
+
+    const tableRows = rowsToExport
+      .map((log) => {
+        const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
+        return `
+          <tr>
+            <td>${escapeHtml(formatDate(getLogDate(log)))}</td>
+            <td style="font-family:monospace;">${escapeHtml(log.materialqcode)}</td>
+            <td>${escapeHtml(log.materialName)}</td>
+            <td style="text-align:right;font-weight:700;">${cfg.sign}${fmt(log.quantity)} ${escapeHtml(log.materialUnit)}</td>
+            <td style="text-align:center;">${fmt(log.stockBefore)} → ${fmt(log.stockAfter)}</td>
+            <td>${escapeHtml(log.party || '-')}</td>
+            <td>${escapeHtml(log.pic || '-')}</td>
+            <td>${escapeHtml(notes || '-')}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    printWindow.document.write(`
+      <!doctype html>
+      <html lang="id">
+      <head>
+        <meta charset="utf-8" />
+        <title>Laporan ${escapeHtml(cfg.title)}</title>
+        <style>
+          body { font-family: Arial, sans-serif; margin: 24px; color: #0f172a; font-size: 12px; }
+          h1 { margin: 0 0 4px; font-size: 18px; }
+          p.meta { margin: 0 0 16px; color: #475569; font-size: 11px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+          th { background: #f1f5f9; text-align: left; font-size: 11px; }
+          @media print { body { margin: 12px; } }
+        </style>
+      </head>
+      <body>
+        <h1>Laporan Khusus ${escapeHtml(cfg.title)}</h1>
+        <p class="meta">Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))} · Total baris: ${rowsToExport.length} (hanya ${escapeHtml(cfg.title)})</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>QCODE</th>
+              <th>Material</th>
+              <th style="text-align:right;">Jumlah</th>
+              <th style="text-align:center;">Stok</th>
+              <th>${escapeHtml(cfg.partyLabel)}</th>
+              <th>${escapeHtml(cfg.picLabel)}</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 200);
+    setDownloadMenuOpen(false);
+  };
+
   useEffect(() => {
     if (!editing && !deleting && !confirmEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -360,10 +518,18 @@ export function MaterialTransactionsView({
 
     const unit = editing.materialUnit;
     const rows: DiffRow[] = [];
-    if (qty !== oldQty) rows.push({ label: 'Jumlah', from: `${fmt(oldQty)} ${unit}`, to: `${fmt(qty)} ${unit}` });
-    if (dateChanged) rows.push({ label: cfg.dateLabel, from: formatDate(oldDate), to: formatDate(formDate) });
-    if (party !== (editing.party ?? '')) rows.push({ label: cfg.partyLabel, from: editing.party || '-', to: party });
-    if (newPic !== (editing.pic || '-')) rows.push({ label: cfg.picLabel, from: editing.pic || '-', to: newPic });
+    if (qty !== oldQty) {
+      rows.push({ label: 'Jumlah', from: `${fmt(oldQty)} ${unit}`, to: `${fmt(qty)} ${unit}` });
+    }
+    if (dateChanged) {
+      rows.push({ label: cfg.dateLabel, from: formatDate(oldDate), to: formatDate(formDate) });
+    }
+    if (party !== (editing.party ?? '')) {
+      rows.push({ label: cfg.partyLabel, from: editing.party || '-', to: party });
+    }
+    if (newPic !== (editing.pic || '-')) {
+      rows.push({ label: cfg.picLabel, from: editing.pic || '-', to: newPic });
+    }
     if (type === 'MASUK' && newNotes !== (editing.notes ?? '').trim()) {
       rows.push({ label: 'Keterangan', from: (editing.notes ?? '').trim() || '-', to: newNotes || '-' });
     }
@@ -386,7 +552,13 @@ export function MaterialTransactionsView({
       rows,
       impact:
         delta !== 0
-          ? { name: material.name, qcode: material.qcode, unit: material.unit, from: currentStock, to: newStock }
+          ? {
+              name: material.name,
+              qcode: material.qcode,
+              unit: material.unit,
+              from: currentStock,
+              to: newStock,
+            }
           : null,
     });
   };
@@ -441,16 +613,16 @@ export function MaterialTransactionsView({
     const missing = !materialsById.has(log.materialId);
     const hint = missing ? 'Material sudah dihapus' : undefined;
     return (
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-1">
         <button
           type="button"
           onClick={() => openEdit(log)}
           disabled={missing}
           title={hint ?? 'Edit'}
           aria-label={`Edit ${log.materialName}`}
-          className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
-          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+          <Pencil className="w-3 h-3" aria-hidden="true" />
           Edit
         </button>
         <button
@@ -459,9 +631,9 @@ export function MaterialTransactionsView({
           disabled={missing}
           title={hint ?? 'Hapus'}
           aria-label={`Hapus ${log.materialName}`}
-          className="h-9 px-3 rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 inline-flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="h-7 px-2.5 rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <Trash2 className="w-3 h-3" aria-hidden="true" />
           Hapus
         </button>
       </div>
@@ -471,7 +643,7 @@ export function MaterialTransactionsView({
   const renderDetail = (log: StockLog) => {
     const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
     return (
-      <div className="space-y-0.5 text-[13px]">
+      <div className="space-y-0.5 text-xs leading-snug">
         <p className="text-slate-800 dark:text-slate-200">
           <span className="text-slate-400 dark:text-slate-500">{cfg.partyLabel}: </span>
           {log.party || '-'}
@@ -480,53 +652,89 @@ export function MaterialTransactionsView({
           <span className="text-slate-400 dark:text-slate-500">{cfg.picLabel}: </span>
           {log.pic || '-'}
         </p>
-        {notes && <p className="text-slate-500 dark:text-slate-400 line-clamp-2">{notes}</p>}
+        {notes && <p className="text-slate-500 dark:text-slate-400 line-clamp-1">{notes}</p>}
       </div>
     );
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header halaman */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="font-display text-lg font-bold tracking-tight lg:hidden">{cfg.title}</h2>
-          <p className="text-sm text-[#475569] dark:text-[#9CA3AF]">{cfg.description}</p>
+          <h2 className="font-display text-base font-bold tracking-tight lg:hidden">{cfg.title}</h2>
+          <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">{cfg.description}</p>
         </div>
-        {canEdit && (
-          <button
-            type="button"
-            onClick={onAdd}
-            className={`inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold text-white transition-colors cursor-pointer whitespace-nowrap ${cfg.addBtn}`}
-          >
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {cfg.addLabel}
-          </button>
-        )}
+
+        <div className="flex items-center gap-2">
+          {canExport && (
+            <div className="relative">
+              <button
+                type="button"
+                disabled={filtered.length === 0}
+                onClick={() => setDownloadMenuOpen((prev) => !prev)}
+                title={`Unduh data khusus ${cfg.title}`}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Download {cfg.title}</span>
+              </button>
+
+              {downloadMenuOpen && filtered.length > 0 && (
+                <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-slate-900 shadow-lg py-1 z-20">
+                  <button
+                    type="button"
+                    onClick={handleDownloadCsv}
+                    className="w-full px-3 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                    <span>Excel / CSV (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="w-full px-3 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" />
+                    <span>Cetak / PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onAdd}
+              className={`inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap ${cfg.addBtn}`}
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {cfg.addLabel}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Ringkasan */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2.5">
         {[
-          { label: 'Total transaksi', value: fmt(stats.total) },
+          { label: 'Total', value: fmt(stats.total) },
           { label: 'Bulan ini', value: fmt(stats.monthCount) },
           { label: 'Terakhir', value: stats.lastDate ? formatDate(stats.lastDate) : '-' },
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-2xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] px-4 py-3.5"
+            className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] px-3.5 py-2.5"
           >
-            <p className="text-xs font-medium text-[#475569] dark:text-[#9CA3AF]">{item.label}</p>
-            <p className="mt-1 font-display text-xl font-bold tabular-nums">{item.value}</p>
+            <p className="text-[11px] font-medium text-[#475569] dark:text-[#9CA3AF]">{item.label}</p>
+            <p className="mt-0.5 font-display text-base font-bold tabular-nums">{item.value}</p>
           </div>
         ))}
       </div>
 
-      {/* Filter */}
-      <div className="flex flex-col lg:flex-row lg:items-end gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end gap-2">
         <div className="relative flex-1">
           <Search
-            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -535,13 +743,13 @@ export function MaterialTransactionsView({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari QCODE, nama material, atau nama orang"
             aria-label="Cari transaksi"
-            className={`${INPUT_CLASS} pl-10 !bg-white dark:!bg-[#111827]`}
+            className={`${INPUT_CLASS} pl-8 !bg-white dark:!bg-[#111827]`}
           />
         </div>
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <div>
-            <label htmlFor="tx-from" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
-              Dari tanggal
+            <label htmlFor="tx-from" className="block text-[11px] font-medium text-[#475569] dark:text-[#9CA3AF] mb-0.5">
+              Dari
             </label>
             <input
               id="tx-from"
@@ -553,8 +761,8 @@ export function MaterialTransactionsView({
             />
           </div>
           <div>
-            <label htmlFor="tx-to" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
-              Sampai tanggal
+            <label htmlFor="tx-to" className="block text-[11px] font-medium text-[#475569] dark:text-[#9CA3AF] mb-0.5">
+              Sampai
             </label>
             <input
               id="tx-to"
@@ -573,7 +781,7 @@ export function MaterialTransactionsView({
                 setDateFrom('');
                 setDateTo('');
               }}
-              className="h-11 px-3.5 rounded-xl text-sm font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer whitespace-nowrap"
+              className="h-9 px-3 rounded-lg text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer whitespace-nowrap"
             >
               Reset
             </button>
@@ -581,84 +789,94 @@ export function MaterialTransactionsView({
         </div>
       </div>
 
-      {/* Daftar */}
       {isLoading ? (
-        <div className="rounded-2xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] py-14 text-center text-sm text-[#475569] dark:text-[#9CA3AF]">
+        <div className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] py-10 text-center text-xs text-[#475569] dark:text-[#9CA3AF]">
           Memuat data...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] py-14 px-4 text-center">
-          <p className="text-sm font-semibold">
+        <div className="rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] py-10 px-4 text-center">
+          <p className="text-xs font-semibold">
             {hasFilter ? 'Tidak ada transaksi yang cocok' : `Belum ada data ${cfg.title.toLowerCase()}`}
           </p>
-          <p className="mt-1 text-sm text-[#475569] dark:text-[#9CA3AF]">
-            {hasFilter ? 'Coba ubah kata kunci atau rentang tanggal.' : 'Data akan muncul di sini setelah ada transaksi.'}
+          <p className="mt-1 text-xs text-[#475569] dark:text-[#9CA3AF]">
+            {hasFilter
+              ? 'Coba ubah kata kunci atau rentang tanggal.'
+              : 'Data akan muncul di sini setelah ada transaksi.'}
           </p>
         </div>
       ) : (
         <>
-          {/* Tabel (layar sedang ke atas) */}
-          <div className="hidden md:block rounded-2xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="hidden md:block rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] overflow-x-auto">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-xs font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151]">
-                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Tanggal</th>
-                  <th className="px-4 py-3 font-semibold">Material</th>
-                  <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Jumlah</th>
-                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Stok</th>
-                  <th className="px-4 py-3 font-semibold">Keterangan</th>
-                  {canEdit && <th className="px-4 py-3 font-semibold text-right">Aksi</th>}
+                <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Tanggal</th>
+                  <th className="px-3 py-2 font-semibold">Material</th>
+                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Jumlah</th>
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok</th>
+                  <th className="px-3 py-2 font-semibold">Keterangan</th>
+                  {canEdit && <th className="px-3 py-2 font-semibold text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#374151]">
                 {visibleLogs.map((log) => (
                   <tr key={log.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <p className="font-semibold">{formatDate(getLogDate(log))}</p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500">dicatat {formatTime(log.createdAt)}</p>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        {formatDate(getLogDate(log))}
+                      </p>
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        {formatTime(log.createdAt)}
+                      </p>
                     </td>
-                    <td className="px-4 py-3.5 min-w-[200px]">
+                    <td className="px-3 py-2 max-w-[260px]">
                       <p className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
                         {log.materialqcode}
                       </p>
-                      <p className="font-semibold leading-snug">{log.materialName}</p>
+                      <p className="font-semibold text-xs leading-snug truncate" title={log.materialName}>
+                        {log.materialName}
+                      </p>
                     </td>
-                    <td className={`px-4 py-3.5 text-right font-bold tabular-nums whitespace-nowrap ${cfg.qtyText}`}>
+                    <td className={`px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap ${cfg.qtyText}`}>
                       {cfg.sign}
                       {fmt(log.quantity)} {log.materialUnit}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400">
-                      {fmt(log.stockBefore)} → <span className="font-semibold text-slate-800 dark:text-slate-200">{fmt(log.stockAfter)}</span>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400">
+                      {fmt(log.stockBefore)} →{' '}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {fmt(log.stockAfter)}
+                      </span>
                     </td>
-                    <td className="px-4 py-3.5 min-w-[220px]">{renderDetail(log)}</td>
-                    {canEdit && <td className="px-4 py-3.5">{renderActions(log)}</td>}
+                    <td className="px-3 py-2 max-w-[240px]">{renderDetail(log)}</td>
+                    {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          {/* Kartu (HP) */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden space-y-2">
             {visibleLogs.map((log) => (
               <div
                 key={log.id}
-                className="rounded-2xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-4 space-y-3"
+                className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-3 space-y-2"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
                       {log.materialqcode}
                     </p>
-                    <p className="font-semibold leading-snug">{log.materialName}</p>
+                    <p className="text-xs font-semibold leading-snug">{log.materialName}</p>
                   </div>
-                  <p className={`shrink-0 font-bold tabular-nums ${cfg.qtyText}`}>
+                  <p className={`shrink-0 text-xs font-bold tabular-nums ${cfg.qtyText}`}>
                     {cfg.sign}
                     {fmt(log.quantity)} {log.materialUnit}
                   </p>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">{formatDate(getLogDate(log))}</span>
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {formatDate(getLogDate(log))}
+                  </span>
                   <span className="tabular-nums">
                     Stok {fmt(log.stockBefore)} → {fmt(log.stockAfter)}
                   </span>
@@ -669,15 +887,15 @@ export function MaterialTransactionsView({
             ))}
           </div>
 
-          <div className="flex flex-col items-center gap-2 pt-1">
-            <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">
+          <div className="flex flex-col items-center gap-1.5 pt-0.5">
+            <p className="text-[11px] text-[#475569] dark:text-[#9CA3AF]">
               Menampilkan {fmt(visibleLogs.length)} dari {fmt(filtered.length)} transaksi
             </p>
             {filtered.length > visibleCount && (
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                className="h-10 px-5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] text-sm font-semibold hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
+                className="h-8 px-4 rounded-lg border border-[#CBD5E1] dark:border-[#374151] text-xs font-semibold hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
               >
                 Tampilkan lebih banyak
               </button>
@@ -686,7 +904,6 @@ export function MaterialTransactionsView({
         </>
       )}
 
-      {/* Dialog edit */}
       {editing && (
         <Modal labelledBy="edit-log-title" onClose={() => setEditing(null)}>
           <ModalHeader
@@ -696,10 +913,10 @@ export function MaterialTransactionsView({
             onClose={() => setEditing(null)}
           />
           <form onSubmit={handleEditSubmit} className="flex flex-col min-h-0">
-            <div className="px-6 pb-5 space-y-4 overflow-y-auto">
+            <div className="px-5 pb-4 space-y-3 overflow-y-auto">
               <MaterialSummary qcode={editing.materialqcode} name={editing.materialName} />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="edit-qty" className={LABEL_CLASS}>
                     Jumlah ({editing.materialUnit})
@@ -730,7 +947,7 @@ export function MaterialTransactionsView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="edit-party" className={LABEL_CLASS}>
                     {cfg.partyLabel}
@@ -769,7 +986,7 @@ export function MaterialTransactionsView({
                     rows={2}
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white resize-none transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-4 focus:ring-blue-500/10"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-white resize-none transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#1D4ED8] dark:focus:border-[#3B82F6]"
                   />
                 </div>
               )}
@@ -777,24 +994,24 @@ export function MaterialTransactionsView({
               {formError && (
                 <div
                   role="alert"
-                  className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+                  className="px-3 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
                 >
                   {formError}
                 </div>
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="h-11 px-5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="h-9 px-4 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="h-11 px-6 rounded-xl text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition cursor-pointer"
+                className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition cursor-pointer"
               >
                 Simpan Perubahan
               </button>
@@ -803,7 +1020,6 @@ export function MaterialTransactionsView({
         </Modal>
       )}
 
-      {/* Pop up konfirmasi edit */}
       {confirmEdit && (
         <Modal
           labelledBy="confirm-edit-title"
@@ -817,19 +1033,21 @@ export function MaterialTransactionsView({
             subtitle="Pastikan data yang diubah sudah benar"
             onClose={() => !busy && setConfirmEdit(null)}
           />
-          <div className="px-6 pb-5 space-y-4 overflow-y-auto">
+          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
             <MaterialSummary qcode={confirmEdit.log.materialqcode} name={confirmEdit.log.materialName} />
 
             <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
               {confirmEdit.rows.map((row) => (
-                <div key={row.label} className="px-4 py-3 text-[13px]">
+                <div key={row.label} className="px-3.5 py-2.5 text-xs">
                   <p className="text-slate-500 dark:text-slate-400">{row.label}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="text-slate-400 line-through decoration-slate-300 dark:decoration-slate-600 break-words">
                       {row.from}
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                    <span className="font-semibold text-slate-900 dark:text-white break-words">{row.to}</span>
+                    <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                    <span className="font-semibold text-slate-900 dark:text-white break-words">
+                      {row.to}
+                    </span>
                   </p>
                 </div>
               ))}
@@ -840,18 +1058,18 @@ export function MaterialTransactionsView({
             {actionError && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
               >
                 {actionError}
               </div>
             )}
           </div>
-          <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setConfirmEdit(null)}
               disabled={busy}
-              className="h-11 px-5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 cursor-pointer"
+              className="h-9 px-4 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 cursor-pointer"
             >
               Periksa lagi
             </button>
@@ -859,7 +1077,7 @@ export function MaterialTransactionsView({
               type="button"
               onClick={runConfirmedEdit}
               disabled={busy}
-              className="h-11 px-6 rounded-xl text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition disabled:opacity-50 cursor-pointer"
+              className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition disabled:opacity-50 cursor-pointer"
             >
               {busy ? 'Menyimpan...' : 'Ya, simpan perubahan'}
             </button>
@@ -867,7 +1085,6 @@ export function MaterialTransactionsView({
         </Modal>
       )}
 
-      {/* Pop up konfirmasi hapus */}
       {deleting && (
         <Modal
           labelledBy="confirm-delete-title"
@@ -881,19 +1098,21 @@ export function MaterialTransactionsView({
             subtitle="Data yang dihapus tidak dapat dikembalikan"
             onClose={() => !busy && setDeleting(null)}
           />
-          <div className="px-6 pb-5 space-y-4 overflow-y-auto">
+          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
             <MaterialSummary qcode={deleting.materialqcode} name={deleting.materialName} />
 
-            <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800 text-[13px]">
+            <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
               {[
                 { label: cfg.dateLabel, value: formatDate(getLogDate(deleting)) },
                 { label: 'Jumlah', value: `${cfg.sign}${fmt(deleting.quantity)} ${deleting.materialUnit}` },
                 { label: cfg.partyLabel, value: deleting.party || '-' },
                 { label: cfg.picLabel, value: deleting.pic || '-' },
               ].map((row) => (
-                <div key={row.label} className="px-4 py-2.5 flex items-start justify-between gap-4">
+                <div key={row.label} className="px-3.5 py-2 flex items-start justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 shrink-0">{row.label}</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">{row.value}</dd>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                    {row.value}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -903,7 +1122,7 @@ export function MaterialTransactionsView({
             {deleteBlocked && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
               >
                 {deleteMaterial
                   ? 'Data ini tidak dapat dihapus karena stok material akan menjadi negatif.'
@@ -914,18 +1133,18 @@ export function MaterialTransactionsView({
             {actionError && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
               >
                 {actionError}
               </div>
             )}
           </div>
-          <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setDeleting(null)}
               disabled={busy}
-              className="h-11 px-5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 cursor-pointer"
+              className="h-9 px-4 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 cursor-pointer"
             >
               Batal
             </button>
@@ -933,7 +1152,7 @@ export function MaterialTransactionsView({
               type="button"
               onClick={runConfirmedDelete}
               disabled={busy || deleteBlocked}
-              className="h-11 px-6 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {busy ? 'Menghapus...' : 'Ya, hapus data'}
             </button>

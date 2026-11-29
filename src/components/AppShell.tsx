@@ -150,7 +150,6 @@ export function AppShell({
     setMobileMenuOpen(false);
   };
 
-  // Master Material sebagai induk menu, dengan sub-menu: Material Masuk, Material Keluar, Material Habis
   const renderMaterialsGroup = (mobile: boolean) => {
     const collapsed = !mobile && sidebarCollapsed;
     const expanded = collapsed || materialsOpen;
@@ -254,39 +253,39 @@ export function AppShell({
             {subItems
               .filter((sub) => isStaffLevel || sub.key === 'habis')
               .map((sub) => {
-              const SubIcon = sub.icon;
-              return (
-                <button
-                  key={sub.key}
-                  type="button"
-                  onClick={sub.onClick}
-                  title={collapsed ? sub.label : undefined}
-                  aria-label={sub.label}
-                  aria-current={sub.active ? 'page' : undefined}
-                  className={`relative w-full flex items-center rounded-lg py-2 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                    collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
-                  } ${
-                    sub.active
-                      ? 'bg-slate-100 text-[#0F172A] dark:bg-gray-800 dark:text-white'
-                      : 'text-[#475569] dark:text-[#9CA3AF] hover:bg-slate-50 dark:hover:bg-gray-800/60 hover:text-[#0F172A] dark:hover:text-[#F9FAFB]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <SubIcon className={`${iconSize} ${sub.accent}`} aria-hidden="true" />
-                    {!collapsed && <span>{sub.label}</span>}
-                  </span>
-                  {sub.key === 'habis' &&
-                    depletedCount > 0 &&
-                    (collapsed ? (
-                      <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-[#111827]" />
-                    ) : (
-                      <span className="font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                        {depletedCount}
-                      </span>
-                    ))}
-                </button>
-              );
-            })}
+                const SubIcon = sub.icon;
+                return (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    onClick={sub.onClick}
+                    title={collapsed ? sub.label : undefined}
+                    aria-label={sub.label}
+                    aria-current={sub.active ? 'page' : undefined}
+                    className={`relative w-full flex items-center rounded-lg py-2 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                      collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
+                    } ${
+                      sub.active
+                        ? 'bg-slate-100 text-[#0F172A] dark:bg-gray-800 dark:text-white'
+                        : 'text-[#475569] dark:text-[#9CA3AF] hover:bg-slate-50 dark:hover:bg-gray-800/60 hover:text-[#0F172A] dark:hover:text-[#F9FAFB]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <SubIcon className={`${iconSize} ${sub.accent}`} aria-hidden="true" />
+                      {!collapsed && <span>{sub.label}</span>}
+                    </span>
+                    {sub.key === 'habis' &&
+                      depletedCount > 0 &&
+                      (collapsed ? (
+                        <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-[#111827]" />
+                      ) : (
+                        <span className="font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                          {depletedCount}
+                        </span>
+                      ))}
+                  </button>
+                );
+              })}
           </div>
         )}
       </div>
@@ -295,9 +294,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F9FAFB] flex flex-col">
-      {/* Unified Top Header Bar */}
       <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-[#CBD5E1] dark:border-[#374151] flex items-center">
-        {/* Bagian Kiri Header (Garis 3 Mobile + Logo & Nama Perusahaan) */}
         <div
           className={`h-full px-3 ${
             sidebarCollapsed ? 'lg:px-4 lg:w-[4.5rem]' : 'lg:px-5 lg:w-64'
@@ -324,7 +321,6 @@ export function AppShell({
           </div>
         </div>
 
-        {/* Bagian Kanan Header */}
         <div className="flex-1 h-full px-3 lg:px-8 flex items-center justify-end lg:justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 lg:gap-3 min-w-0">
             <h1 className="hidden lg:block font-display text-xl font-bold tracking-tight truncate">
@@ -374,7 +370,6 @@ export function AppShell({
         </div>
       </header>
 
-      {/* Desktop Sidebar (bisa dilipat jadi ikon saja) */}
       <aside
         className={`hidden lg:flex lg:flex-col lg:fixed lg:top-16 lg:bottom-0 lg:left-0 bg-white dark:bg-[#111827] border-r border-[#CBD5E1] dark:border-[#374151] z-20 transition-[width] duration-200 ${
           sidebarCollapsed ? 'lg:w-[4.5rem]' : 'lg:w-64'
@@ -500,7 +495,6 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Mobile Left Drawer (Menu Garis 3) */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
@@ -628,7 +622,6 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main Content Area */}
       <div
         className={`flex-1 ${
           sidebarCollapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64'

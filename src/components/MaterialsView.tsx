@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Boxes,
   Edit3,
@@ -13,6 +13,7 @@ import type { Material, StockStatus, TransactionType } from '../types/warehouse'
 import { exportMaterialsToExcel, exportMaterialsToPdf } from '../utils/exportMaterials';
 import { formatNumber, getStockStatus, sortMaterialsByUrgency } from '../utils/warehouse';
 import { StockStatusBadge } from './StatusBadge';
+import { BrandLogo } from './BrandLogo';
 
 interface MaterialsViewProps {
   materials: Material[];
@@ -391,12 +392,12 @@ export function MaterialsView({
           onClick={() => setSelectedMaterial(null)}
         >
           <div
-            className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl bg-surface border border-line shadow-2xl overflow-hidden"
+            className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-surface border border-line shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-line">
+            <div className="shrink-0 flex items-center justify-between gap-4 px-6 py-4 border-b border-line">
               <div className="flex items-center gap-3 min-w-0">
-                <img src="public/info.png" alt="" className="w-12 h-12 object-contain shrink-0" />
+                <BrandLogo className="w-12 h-12" />
                 <h3 id="material-detail-title" className="font-display text-xl font-bold text-ink">
                   Informasi Material
                 </h3>
@@ -411,7 +412,7 @@ export function MaterialsView({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
               <dl className="rounded-xl border border-line divide-y divide-line overflow-hidden">
                 <div className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:gap-4 px-4 py-3.5">
                   <dt className="text-sm font-medium text-ink-soft">Qcode</dt>
@@ -429,43 +430,45 @@ export function MaterialsView({
 
               <section>
                 <h4 className="mb-2 text-sm font-semibold text-ink">Deskripsi Lengkap</h4>
-                <div className="p-4 rounded-xl bg-surface-2 border border-line text-base text-ink whitespace-pre-line leading-relaxed max-h-56 overflow-y-auto">
+                <div className="p-4 rounded-xl bg-surface-2 border border-line text-base text-ink whitespace-pre-line leading-relaxed break-words">
                   {selectedMaterial.description?.trim() || 'Tidak ada deskripsi material.'}
                 </div>
               </section>
 
               <section
                 aria-label="Stok material"
-                className="rounded-xl border border-line bg-surface-2 p-4 grid grid-cols-2 sm:grid-cols-3 gap-4 items-end"
+                className="rounded-xl border border-line overflow-hidden grid grid-cols-2 sm:grid-cols-3 gap-px bg-line"
               >
-                <div>
+                <div className="bg-surface-2 p-4">
                   <p className="text-sm text-ink-soft">Stok Saat Ini</p>
-                  <p className="mt-1 font-display text-3xl font-extrabold tabular-nums text-ink">
+                  <p className="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink leading-none">
                     {formatNumber(selectedMaterial.currentStock)}
                     <span className="ml-1.5 text-base font-semibold text-ink-soft">
                       {selectedMaterial.unit}
                     </span>
                   </p>
                 </div>
-                <div>
+                <div className="bg-surface-2 p-4">
                   <p className="text-sm text-ink-soft">Batas Minimum</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">
+                  <p className="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink leading-none">
                     {formatNumber(selectedMaterial.minStock)}
                     <span className="ml-1.5 text-base font-semibold text-ink-soft">
                       {selectedMaterial.unit}
                     </span>
                   </p>
                 </div>
-                <div className="col-span-2 sm:col-span-1 sm:justify-self-end">
-                  <p className="mb-1.5 text-sm text-ink-soft">Status</p>
-                  <StockStatusBadge
-                    status={getStockStatus(selectedMaterial.currentStock, selectedMaterial.minStock)}
-                  />
+                <div className="bg-surface-2 p-4 col-span-2 sm:col-span-1">
+                  <p className="text-sm text-ink-soft">Status</p>
+                  <div className="mt-1.5 min-h-[1.875rem] flex items-center">
+                    <StockStatusBadge
+                      status={getStockStatus(selectedMaterial.currentStock, selectedMaterial.minStock)}
+                    />
+                  </div>
                 </div>
               </section>
             </div>
 
-            <div className="px-6 py-4 border-t border-line bg-surface-2 flex justify-end">
+            <div className="shrink-0 px-6 py-4 border-t border-line bg-surface-2 flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedMaterial(null)}

@@ -81,7 +81,6 @@ export function MaterialFormModal({
   const isEdit = Boolean(editingMaterial);
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
 
-  // Semua kolom wajib terisi sebelum tombol simpan/input aktif
   const isFormValid =
     qcode.trim().length > 0 &&
     name.trim().length > 0 &&
@@ -102,7 +101,7 @@ export function MaterialFormModal({
     setErrorMsg('');
 
     if (!isFormValid) {
-      setErrorMsg('Harap lengkapi semua kolom (qcode, Nama, Deskripsi, Jumlah, Tanggal, dan UoM).');
+      setErrorMsg('Harap lengkapi semua kolom (QCODE, Nama, Deskripsi, Jumlah, Tanggal, dan UoM).');
       return;
     }
 
@@ -170,7 +169,6 @@ export function MaterialFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
-          {/* 1. qcode Material & 2. Nama Material */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
@@ -209,7 +207,6 @@ export function MaterialFormModal({
             </div>
           </div>
 
-          {/* 3. Deskripsi Material */}
           <div>
             <label
               htmlFor="mat-description"
@@ -228,7 +225,6 @@ export function MaterialFormModal({
             />
           </div>
 
-          {/* 4. Pengaturan stok */}
           {isEdit ? (
             <div className="grid grid-cols-3 gap-2">
               <div className="min-w-0">
@@ -297,7 +293,6 @@ export function MaterialFormModal({
             </div>
           )}
 
-          {/* 5. Tanggal Material masuk & 6. Unit of Measure (UoM) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
@@ -348,7 +343,6 @@ export function MaterialFormModal({
             </div>
           )}
 
-          {/* Tombol Input Material (Hijau) - hanya aktif jika semua kolom terisi */}
           <div className="pt-1 flex items-center gap-2.5">
             <button
               type="button"
