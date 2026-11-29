@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import {
+  ArrowDownLeft,
   ArrowUpRight,
   Boxes,
   CalendarDays,
+  ChevronDown,
   ClipboardList,
   History,
   LayoutDashboard,
@@ -106,6 +108,7 @@ export function AppShell({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileCalendarOpen, setMobileCalendarOpen] = useState(false);
+  const [materialsOpen, setMaterialsOpen] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
       return localStorage.getItem('sidebar-collapsed') === '1';
@@ -135,6 +138,151 @@ export function AppShell({
   const handleSelectTab = (tab: NavTab) => {
     onTabChange(tab);
     setMobileMenuOpen(false);
+  };
+
+  // Master Material sebagai induk menu, dengan sub-menu: Material Masuk, Material Keluar, Material Habis
+  const renderMaterialsGroup = (mobile: boolean) => {
+    const collapsed = !mobile && sidebarCollapsed;
+    const expanded = collapsed || materialsOpen;
+    const parentActive = activeTab === 'materials';
+    const iconSize = collapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0';
+    const goTab = (tab: NavTab) => (mobile ? handleSelectTab(tab) : onTabChange(tab));
+    const runTransaction = (type: TransactionType) => {
+      if (mobile) setMobileMenuOpen(false);
+      onOpenTransaction(type);
+    };
+
+    const subItems = [
+      {
+        key: 'masuk',
+        label: 'Material Masuk',
+        icon: ArrowDownLeft,
+        accent: 'text-emerald-600 dark:text-emerald-400',
+        active: false,
+        onClick: () => runTransaction('MASUK'),
+      },
+      {
+        key: 'keluar',
+        label: 'Material Keluar',
+        icon: ArrowUpRight,
+        accent: 'text-orange-600 dark:text-orange-400',
+        active: false,
+        onClick: () => runTransaction('KELUAR'),
+      },
+      {
+        key: 'habis',
+        label: 'Material Habis',
+        icon: PackageX,
+        accent: 'text-red-600 dark:text-red-400',
+        active: activeTab === 'depleted',
+        onClick: () => goTab('depleted'),
+      },
+    ];
+
+    return (
+      <div className="space-y-1">
+        <div
+          className={`relative flex items-center rounded-xl transition-colors duration-150 ${
+            parentActive
+              ? 'bg-[#1D4ED8] text-white dark:bg-[#3B82F6] dark:text-[#090D16]'
+              : 'text-[#334155] dark:text-[#D1D5DB] hover:bg-slate-100 dark:hover:bg-gray-800 hover:text-[#0F172A] dark:hover:text-[#F9FAFB]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMaterialsOpen(true);
+              goTab('materials');
+            }}
+            title={collapsed ? 'Master Material' : undefined}
+            aria-label="Master Material"
+            className={`flex-1 min-w-0 flex items-center py-2.5 text-sm font-semibold cursor-pointer ${
+              collapsed ? 'justify-center px-0' : 'justify-between pl-3.5 pr-1'
+            }`}
+          >
+            <span className="flex items-center gap-3 whitespace-nowrap">
+              <Boxes className={iconSize} aria-hidden="true" />
+              {!collapsed && <span>Master Material</span>}
+            </span>
+            {!collapsed && criticalCount > 0 && (
+              <span
+                className={`font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded ${
+                  parentActive
+                    ? 'bg-white/20 text-white dark:bg-[#090D16]/20 dark:text-[#090D16]'
+                    : 'bg-[#FEF3C7] text-[#B45309] dark:bg-[#78350F] dark:text-[#FBBF24]'
+                }`}
+              >
+                {criticalCount}
+              </span>
+            )}
+          </button>
+
+          {collapsed && criticalCount > 0 && (
+            <span className="absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-2 ring-white dark:ring-[#111827]" />
+          )}
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setMaterialsOpen((open) => !open)}
+              aria-expanded={expanded}
+              aria-label={expanded ? 'Tutup sub-menu Master Material' : 'Buka sub-menu Master Material'}
+              className="w-8 h-8 mr-1.5 rounded-lg flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+            >
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${expanded ? '' : '-rotate-90'}`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+        </div>
+
+        {expanded && (
+          <div
+            className={
+              collapsed
+                ? 'space-y-1'
+                : 'ml-[1.375rem] pl-3 border-l border-slate-200 dark:border-gray-700 space-y-0.5'
+            }
+          >
+            {subItems.map((sub) => {
+              const SubIcon = sub.icon;
+              return (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={sub.onClick}
+                  title={collapsed ? sub.label : undefined}
+                  aria-label={sub.label}
+                  aria-current={sub.active ? 'page' : undefined}
+                  className={`relative w-full flex items-center rounded-lg py-2 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
+                  } ${
+                    sub.active
+                      ? 'bg-slate-100 text-[#0F172A] dark:bg-gray-800 dark:text-white'
+                      : 'text-[#475569] dark:text-[#9CA3AF] hover:bg-slate-50 dark:hover:bg-gray-800/60 hover:text-[#0F172A] dark:hover:text-[#F9FAFB]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <SubIcon className={`${iconSize} ${sub.accent}`} aria-hidden="true" />
+                    {!collapsed && <span>{sub.label}</span>}
+                  </span>
+                  {sub.key === 'habis' &&
+                    depletedCount > 0 &&
+                    (collapsed ? (
+                      <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-[#111827]" />
+                    ) : (
+                      <span className="font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                        {depletedCount}
+                      </span>
+                    ))}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -256,6 +404,9 @@ export function AppShell({
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            if (item.id === 'materials') {
+              return <div key={item.id}>{renderMaterialsGroup(false)}</div>;
+            }
             return (
               <div key={item.id} className="space-y-1">
                 <button
@@ -278,78 +429,7 @@ export function AppShell({
                     />
                     {!sidebarCollapsed && <span>{item.label}</span>}
                   </span>
-                  {item.id === 'materials' &&
-                    criticalCount > 0 &&
-                    (sidebarCollapsed ? (
-                      <span className="absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-2 ring-white dark:ring-[#111827]" />
-                    ) : (
-                      <span
-                        className={`font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded ${
-                          isActive
-                            ? 'bg-white/20 text-white dark:bg-[#090D16]/20 dark:text-[#090D16]'
-                            : 'bg-[#FEF3C7] text-[#B45309] dark:bg-[#78350F] dark:text-[#FBBF24]'
-                        }`}
-                      >
-                        {criticalCount}
-                      </span>
-                    ))}
                 </button>
-
-                {item.id === 'materials' && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenTransaction('KELUAR')}
-                    title={sidebarCollapsed ? 'Material Keluar' : undefined}
-                    aria-label="Material Keluar"
-                    className={`w-full flex items-center gap-3 py-2 rounded-xl text-sm font-semibold text-[#C2410C] dark:text-[#FB923C] hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                      sidebarCollapsed ? 'justify-center px-0' : 'pl-9 pr-3.5'
-                    }`}
-                  >
-                    <ArrowUpRight
-                      className={sidebarCollapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0'}
-                      aria-hidden="true"
-                    />
-                    {!sidebarCollapsed && <span>Material Keluar</span>}
-                  </button>
-                )}
-
-                {item.id === 'materials' && (
-                  <button
-                    type="button"
-                    onClick={() => onTabChange('depleted')}
-                    title={sidebarCollapsed ? 'Material Habis' : undefined}
-                    aria-label="Material Habis"
-                    className={`relative w-full flex items-center py-2 rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                      sidebarCollapsed ? 'justify-center px-0' : 'justify-between pl-9 pr-3.5'
-                    } ${
-                      activeTab === 'depleted'
-                        ? 'bg-red-600 text-white'
-                        : 'text-[#B91C1C] dark:text-[#F87171] hover:bg-red-50 dark:hover:bg-red-950/30'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <PackageX
-                        className={sidebarCollapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0'}
-                        aria-hidden="true"
-                      />
-                      {!sidebarCollapsed && <span>Material Habis</span>}
-                    </span>
-                    {depletedCount > 0 &&
-                      (sidebarCollapsed ? (
-                        <span className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-[#111827]" />
-                      ) : (
-                        <span
-                          className={`font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded ${
-                            activeTab === 'depleted'
-                              ? 'bg-white/20 text-white'
-                              : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                          }`}
-                        >
-                          {depletedCount}
-                        </span>
-                      ))}
-                  </button>
-                )}
 
                 {item.id === 'profile' && !sidebarCollapsed && (
                   <div className="pt-1">
@@ -476,6 +556,9 @@ export function AppShell({
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
+                if (item.id === 'materials') {
+                  return <div key={item.id}>{renderMaterialsGroup(true)}</div>;
+                }
                 return (
                   <div key={item.id} className="space-y-1">
                     <button
@@ -491,60 +574,7 @@ export function AppShell({
                         <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>{item.label}</span>
                       </span>
-                      {item.id === 'materials' && criticalCount > 0 && (
-                        <span
-                          className={`font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded ${
-                            isActive
-                              ? 'bg-white/20 text-white dark:bg-[#090D16]/20 dark:text-[#090D16]'
-                              : 'bg-[#FEF3C7] text-[#B45309] dark:bg-[#78350F] dark:text-[#FBBF24]'
-                          }`}
-                        >
-                          {criticalCount}
-                        </span>
-                      )}
                     </button>
-
-                    {item.id === 'materials' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onOpenTransaction('KELUAR');
-                        }}
-                        className="w-full flex items-center gap-3 pl-9 pr-3.5 py-2 rounded-xl text-sm font-semibold text-[#C2410C] dark:text-[#FB923C] hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Material Keluar</span>
-                      </button>
-                    )}
-
-                    {item.id === 'materials' && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTab('depleted')}
-                        className={`w-full flex items-center justify-between pl-9 pr-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          activeTab === 'depleted'
-                            ? 'bg-red-600 text-white'
-                            : 'text-[#B91C1C] dark:text-[#F87171] hover:bg-red-50 dark:hover:bg-red-950/30'
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <PackageX className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>Material Habis</span>
-                        </span>
-                        {depletedCount > 0 && (
-                          <span
-                            className={`font-mono tabular-nums text-xs font-bold px-1.5 py-0.5 rounded ${
-                              activeTab === 'depleted'
-                                ? 'bg-white/20 text-white'
-                                : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                            }`}
-                          >
-                            {depletedCount}
-                          </span>
-                        )}
-                      </button>
-                    )}
 
                     {item.id === 'profile' && (
                       <div className="pt-1">

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Search, X } from 'lucide-react';
+import { ArrowUpRight, Minus, Plus, Search, X } from 'lucide-react';
 import type {
   Material,
   StockTransactionInput,
@@ -22,6 +22,14 @@ function getTodayDateInput(): string {
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+const LABEL_CLASS = 'block text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1.5';
+
+const INPUT_CLASS =
+  'w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-orange-400 dark:focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10';
+
+const STEPPER_BTN_CLASS =
+  'w-11 h-11 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
@@ -56,6 +64,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setSearchQuery('');
     }
   }, [isOpen, initialMaterialId, materials]);
+
+  // Tekan Esc untuk menutup modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -95,6 +113,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const currentStock = selectedMaterial?.currentStock ?? 0;
   const remainingAfter = selectedMaterial ? Math.max(0, currentStock - quantity) : 0;
+  const unit = selectedMaterial?.unit ?? '';
+
+  const clearSelection = () => {
+    setSelectedMaterialId('');
+    setSearchQuery('');
+    setQuantity(1);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,234 +165,288 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setSubmitting(false);
     }
   };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Input Material Keluar
-          </h2>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tx-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+              <ArrowUpRight className="w-[18px] h-[18px]" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="tx-modal-title"
+                className="font-display text-[17px] font-bold leading-tight text-slate-900 dark:text-white"
+              >
+                Input Material Keluar
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Catat pengambilan material dari gudang
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Tutup"
+            className="w-9 h-9 -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-[18px] h-[18px]" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
-          {errorMsg && (
-            <div className="p-3 rounded-xl text-xs font-semibold bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800">
-              {errorMsg}
-            </div>
-          )}
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
+          <div className="px-6 pb-5 space-y-5 overflow-y-auto">
+            {/* Cari material */}
+            <div>
+              <label htmlFor="tx-search" className={LABEL_CLASS}>
+                Material
+              </label>
+              <div className="relative">
+                <Search
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="tx-search"
+                  type="text"
+                  autoComplete="off"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Cari QCODE atau nama material"
+                  className={`${INPUT_CLASS} pl-10`}
+                />
+              </div>
 
-          <div className="relative">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Cari Material *
-            </label>
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Ketik QCODE atau Nama Material..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
+              {searchQuery.trim() !== '' && !selectedMaterial && (
+                <div className="mt-2 max-h-44 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg divide-y divide-slate-100 dark:divide-slate-700/70">
+                  {filteredMaterials.length > 0 ? (
+                    filteredMaterials.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedMaterialId(item.id);
+                          setSearchQuery(item.qcode);
+                          setQuantity(1);
+                        }}
+                        className="w-full px-3.5 py-2.5 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                            {item.qcode}
+                          </span>
+                          <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                          <span className="text-slate-600 dark:text-slate-300">{item.name}</span>
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                          {item.currentStock} {item.unit}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-3.5 py-3 text-[13px] text-slate-500 dark:text-slate-400">
+                      Tidak ada material yang cocok
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {searchQuery.trim() !== '' && !selectedMaterial && (
-              <div className="mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg divide-y divide-slate-100 dark:divide-slate-700">
-                {filteredMaterials.length > 0 ? (
-                  filteredMaterials.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMaterialId(item.id);
-                        setSearchQuery(item.qcode);
-                        setQuantity(1);
-                      }}
-                      className="w-full px-3.5 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <div>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {item.qcode}
-                        </span>{' '}
-                        — <span className="text-slate-600 dark:text-slate-300">{item.name}</span>
-                      </div>
-                      <span className="font-semibold text-orange-600 dark:text-orange-400 whitespace-nowrap">
-                        Sisa: {item.currentStock} {item.unit}
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="px-3.5 py-2.5 text-xs text-slate-500">
-                    Tidak ada material yang cocok
+            {/* Ringkasan material terpilih (QCODE, nama, deskripsi, stok) */}
+            {selectedMaterial ? (
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-mono font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                      {selectedMaterial.qcode}
+                    </p>
+                    <p className="mt-0.5 text-[15px] font-semibold leading-snug text-slate-900 dark:text-white">
+                      {selectedMaterial.name}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    className="shrink-0 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                  >
+                    Ganti
+                  </button>
+                </div>
+
+                {selectedMaterial.description && (
+                  <p className="mt-2 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {selectedMaterial.description}
+                  </p>
                 )}
+
+                <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/50 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 dark:text-slate-400">Stok tersedia</span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      currentStock <= 0
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    {currentStock} {unit}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 px-4 py-5 text-center text-[13px] text-slate-400 dark:text-slate-500">
+                Detail material akan tampil di sini setelah dipilih
+              </div>
+            )}
+
+            {/* Jumlah & tanggal */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="tx-qty" className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                    Jumlah{unit ? ` (${unit})` : ''}
+                  </label>
+                  {quantity !== 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(1)}
+                      className="text-xs font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                    disabled={quantity <= 1}
+                    aria-label="Kurangi 1"
+                    className={STEPPER_BTN_CLASS}
+                  >
+                    <Minus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    id="tx-qty"
+                    type="number"
+                    min={1}
+                    max={selectedMaterial ? selectedMaterial.currentStock : undefined}
+                    value={quantity}
+                    onChange={(e) => {
+                      const val = Math.max(1, Number(e.target.value) || 1);
+                      setQuantity(
+                        selectedMaterial ? Math.min(selectedMaterial.currentStock, val) : val
+                      );
+                    }}
+                    className={`${INPUT_CLASS} min-w-0 text-center font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuantity((prev) =>
+                        selectedMaterial
+                          ? Math.min(selectedMaterial.currentStock, prev + 1)
+                          : prev + 1
+                      )
+                    }
+                    disabled={selectedMaterial ? quantity >= selectedMaterial.currentStock : false}
+                    aria-label="Tambah 1"
+                    className={STEPPER_BTN_CLASS}
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {selectedMaterial && (
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    Sisa setelah keluar:{' '}
+                    <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                      {remainingAfter} {unit}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="tx-date" className={LABEL_CLASS}>
+                  Tanggal keluar
+                </label>
+                <input
+                  id="tx-date"
+                  type="date"
+                  value={exitDate}
+                  onChange={(e) => setExitDate(e.target.value)}
+                  className={`${INPUT_CLASS} [color-scheme:light] dark:[color-scheme:dark]`}
+                />
+              </div>
+            </div>
+
+            {/* Pengambil & area */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="tx-taker" className={LABEL_CLASS}>
+                  Nama pengambil
+                </label>
+                <input
+                  id="tx-taker"
+                  type="text"
+                  required
+                  value={takerName}
+                  onChange={(e) => setTakerName(e.target.value)}
+                  placeholder="Contoh: Budi Santoso"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label htmlFor="tx-area" className={LABEL_CLASS}>
+                  Area penggunaan
+                </label>
+                <input
+                  id="tx-area"
+                  type="text"
+                  required
+                  value={usageArea}
+                  onChange={(e) => setUsageArea(e.target.value)}
+                  placeholder="Contoh: Jalur Produksi A"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+              >
+                {errorMsg}
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                QCODE Material *
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={selectedMaterial?.qcode ?? ''}
-                placeholder="Otomatis dari pencarian"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm font-semibold text-slate-800 dark:text-slate-200"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Nama Material *
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={selectedMaterial?.name ?? ''}
-                placeholder="Otomatis dari pencarian"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm font-semibold text-slate-800 dark:text-slate-200"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Deskripsi Material
-              </label>
-              {selectedMaterial && (
-                <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                  Sisa Stok: {selectedMaterial.currentStock} {selectedMaterial.unit} (Setelah:{' '}
-                  {remainingAfter} {selectedMaterial.unit})
-                </span>
-              )}
-            </div>
-            <textarea
-              rows={2}
-              readOnly
-              value={selectedMaterial?.description ?? ''}
-              placeholder="Spesifikasi atau deskripsi material akan muncul otomatis..."
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-700 dark:text-slate-300 resize-none"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Material Keluar
-                {selectedMaterial ? ` (${selectedMaterial.unit})` : ''}
-              </label>
-              <button
-                type="button"
-                onClick={() => setQuantity(1)}
-                className="text-xs font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 cursor-pointer"
-              >
-                Reset ke 1
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
-                className="w-11 h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
-              >
-                -
-              </button>
-              <input
-                type="number"
-                min={1}
-                max={selectedMaterial ? selectedMaterial.currentStock : undefined}
-                value={quantity}
-                onChange={(e) => {
-                  const val = Math.max(1, Number(e.target.value) || 1);
-                  setQuantity(
-                    selectedMaterial ? Math.min(selectedMaterial.currentStock, val) : val
-                  );
-                }}
-                className="flex-1 h-11 text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-bold text-slate-900 dark:text-white"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setQuantity((prev) =>
-                    selectedMaterial
-                      ? Math.min(selectedMaterial.currentStock, prev + 1)
-                      : prev + 1
-                  )
-                }
-                className="w-11 h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Nama Pengambil *
-              </label>
-              <input
-                type="text"
-                required
-                value={takerName}
-                onChange={(e) => setTakerName(e.target.value)}
-                placeholder="Contoh: Budi Santoso"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Area Penggunaan *
-              </label>
-              <input
-                type="text"
-                required
-                value={usageArea}
-                onChange={(e) => setUsageArea(e.target.value)}
-                placeholder="Contoh: Jalur Produksi A"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Tanggal Material Keluar
-              </label>
-              <input
-                type="date"
-                value={exitDate}
-                onChange={(e) => setExitDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-2">
+          {/* Footer */}
+          <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="h-11 px-5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting || !selectedMaterial || currentStock <= 0}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition cursor-pointer disabled:opacity-50"
+              className="h-11 px-6 rounded-xl text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              <Check className="w-4 h-4" />
-              {submitting ? 'Menyimpan...' : 'Input Material Keluar'}
+              {submitting ? 'Menyimpan...' : 'Catat Material Keluar'}
             </button>
           </div>
         </form>
