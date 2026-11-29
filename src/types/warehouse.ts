@@ -2,7 +2,7 @@ export type TransactionType = 'MASUK' | 'KELUAR';
 
 export type StockStatus = 'AMAN' | 'MENIPIS' | 'HABIS';
 
-export type MaterialUnit = 'pcs' | 'kg' | 'roll' | 'box' | 'meter' | 'liter' | 'unit';
+export type MaterialUnit = 'PCS' | 'EA' | 'SET' | 'BOX' | 'METER' | 'LINK' | 'CAN' | 'SHEET';
 
 export type MaterialCategory =
   | 'Elektrikal'

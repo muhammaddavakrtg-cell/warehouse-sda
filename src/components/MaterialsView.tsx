@@ -297,46 +297,50 @@ export function MaterialsView({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 md:hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 xl:hidden">
             {filteredMaterials.map((item) => {
               const status = getStockStatus(item.currentStock, item.minStock);
+              const hasDescription = Boolean((item.description || '').trim());
               return (
                 <article
                   key={item.id}
-                  className="p-4 rounded-2xl bg-surface border border-line space-y-3"
+                  className="p-4 rounded-2xl bg-surface border border-line flex flex-col gap-3.5"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-mono text-base font-bold text-ink">{item.qcode}</p>
-                      <h3 className="mt-0.5 font-display font-normal text-base leading-snug">
-                        {item.name}
-                      </h3>
-                      <div className="mt-1">{renderDescriptionPreview(item)}</div>
+                  <div className="text-center">
+                    <p className="font-mono text-sm font-bold tracking-wide text-ink">{item.qcode}</p>
+                    <h3 className="mt-0.5 font-display font-normal text-base leading-snug break-words">
+                      {item.name}
+                    </h3>
+                    <div className="mt-2 flex justify-center">
+                      <StockStatusBadge status={status} />
                     </div>
-                    <StockStatusBadge status={status} />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3.5 rounded-xl bg-surface-2 border border-line">
-                    <div>
-                      <span className="text-xs text-ink-soft">Min. Stok</span>
-                      <p className="text-sm font-mono font-bold tabular-nums">
+                  {hasDescription && (
+                    <div className="border-t border-line pt-3">{renderDescriptionPreview(item)}</div>
+                  )}
+
+                  <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2.5 text-center">
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">Min. Stok</span>
+                      <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink-soft">
                         {formatNumber(item.minStock)}
                       </p>
                     </div>
-                    <div>
-                      <span className="text-xs text-ink-soft">Stok Saat Ini</span>
-                      <p className="text-xl font-display font-extrabold tabular-nums leading-tight">
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">Stok Saat Ini</span>
+                      <p className="mt-0.5 text-lg font-display font-extrabold tabular-nums leading-tight">
                         {formatNumber(item.currentStock)}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <span className="text-xs text-ink-soft">UoM</span>
-                      <p className="text-sm font-mono font-bold">{item.unit || '-'}</p>
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">UoM</span>
+                      <p className="mt-0.5 text-sm font-mono font-semibold">{item.unit || '-'}</p>
                     </div>
                   </div>
 
                   {!readOnly && (
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 mt-auto">
                       <button
                         type="button"
                         onClick={() => onEditMaterial(item)}
@@ -363,50 +367,59 @@ export function MaterialsView({
             })}
           </div>
 
-          <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
+          <div className="hidden xl:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full table-fixed border-collapse">
+                <colgroup>
+                  <col className="w-44" />
+                  <col />
+                  <col className="w-24" />
+                  <col className="w-28" />
+                  <col className="w-28" />
+                  <col className="w-32" />
+                  {!readOnly && <col className="w-28" />}
+                </colgroup>
                 <thead>
-                  <tr className="border-b border-line bg-surface-2 text-xs font-bold text-ink-soft">
-                    <th className="py-3.5 px-4 whitespace-nowrap">Qcode dan Nama Material</th>
-                    <th className="py-3.5 px-4">Deskripsi Material</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Min. Stok</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Stok Saat Ini</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Unit of Measure (UoM)</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
-                    {!readOnly && <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>}
+                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
+                    <th className="py-3 px-3 text-center">Qcode dan Nama Material</th>
+                    <th className="py-3 px-3 text-left">Deskripsi Material</th>
+                    <th className="py-3 px-3 text-center">Min. Stok</th>
+                    <th className="py-3 px-3 text-center">Stok Saat Ini</th>
+                    <th className="py-3 px-3 text-center leading-tight">
+                      <span className="block">Unit of Measure</span>
+                      <span className="block">(UoM)</span>
+                    </th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                    {!readOnly && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line text-sm">
                   {filteredMaterials.map((item) => {
                     const status = getStockStatus(item.currentStock, item.minStock);
                     return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-surface-2 transition-colors"
-                      >
-                        <td className="py-3.5 px-4">
+                      <tr key={item.id} className="hover:bg-surface-2 transition-colors">
+                        <td className="py-3 px-3 text-center">
                           <p className="font-mono text-sm font-bold text-ink">{item.qcode}</p>
-                          <p className="mt-0.5 font-normal text-ink">{item.name}</p>
+                          <p className="mt-0.5 font-normal text-ink break-words">{item.name}</p>
                         </td>
-                        <td className="py-3.5 px-4 max-w-xs">
-                          {renderDescriptionPreview(item)}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-ink-soft">
+                        <td className="py-3 px-3">{renderDescriptionPreview(item)}</td>
+                        <td className="py-3 px-3 text-center font-mono tabular-nums text-ink-soft">
                           {formatNumber(item.minStock)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
                           {formatNumber(item.currentStock)}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-xs font-semibold whitespace-nowrap text-ink-soft">
+                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                           {item.unit || '-'}
                         </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <StockStatusBadge status={status} />
+                        <td className="py-3 px-3">
+                          <div className="flex justify-center">
+                            <StockStatusBadge status={status} />
+                          </div>
                         </td>
                         {!readOnly && (
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-2">
+                          <td className="py-3 px-3">
+                            <div className="flex items-center justify-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => onEditMaterial(item)}
