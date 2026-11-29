@@ -31,7 +31,7 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
     const q = query.trim().toLowerCase();
     if (!q) return depleted;
     return depleted.filter((m) =>
-      [m.qcode, m.name, m.category, m.unit, m.description]
+      [m.qcode, m.name, m.unit, m.description]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(q))
     );
@@ -41,43 +41,44 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
     <section className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Material Habis</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <h2 className="font-display text-xl font-bold text-ink">Material Habis</h2>
+          <p className="mt-0.5 text-sm sm:text-base text-ink-soft">
             Material yang stoknya sudah 0 dan perlu diisi ulang.
           </p>
         </div>
-        <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+        <span className="px-3.5 py-1.5 rounded-full text-sm font-bold bg-out-soft text-out">
           {depleted.length} material habis
         </span>
       </div>
 
       <div className="relative">
         <Search
-          className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+          className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none"
           aria-hidden="true"
         />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari kode, nama, kategori, atau UoM"
-          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600"
+          placeholder="Cari Qcode, nama material, atau UoM"
+          aria-label="Cari material habis"
+          className="w-full min-h-[48px] pl-12 pr-4 py-2.5 rounded-xl text-base border border-line bg-surface text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-brand"
         />
       </div>
 
       {isLoading ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="rounded-2xl border border-line bg-surface p-8 text-center text-base text-ink-soft">
           Memuat data material...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
-          <PackageX className="w-8 h-8 mx-auto text-slate-400" aria-hidden="true" />
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <div className="rounded-2xl border border-line bg-surface p-10 text-center space-y-2">
+          <PackageX className="w-9 h-9 mx-auto text-ink-soft" aria-hidden="true" />
+          <p className="text-base font-semibold text-ink">
             {depleted.length === 0
               ? 'Tidak ada material yang habis'
               : 'Tidak ada material yang cocok dengan pencarian'}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-ink-soft">
             {depleted.length === 0
               ? 'Semua material saat ini masih memiliki stok.'
               : 'Coba kata kunci lain.'}
@@ -85,46 +86,34 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
         </div>
       ) : (
         <>
-          {/* Tampilan tabel untuk layar lebar */}
-          <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="hidden md:block rounded-2xl border border-line bg-surface overflow-x-auto">
+            <table className="w-full text-[15px]">
               <thead>
-                <tr className="text-left text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                  <th className="px-4 py-3">QCODE</th>
-                  <th className="px-4 py-3">Nama Material</th>
-                  <th className="px-4 py-3">Kategori</th>
-                  <th className="px-4 py-3">UoM</th>
-                  <th className="px-4 py-3 text-right">Stok Minimum</th>
-                  <th className="px-4 py-3">Diperbarui</th>
+                <tr className="text-left text-sm font-semibold text-ink-soft bg-surface-2 border-b border-line">
+                  <th className="px-4 py-3.5">Qcode</th>
+                  <th className="px-4 py-3.5">Nama Material</th>
+                  <th className="px-4 py-3.5">UoM</th>
+                  <th className="px-4 py-3.5 text-right">Stok Minimum</th>
+                  <th className="px-4 py-3.5">Diperbarui</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="border-b last:border-b-0 border-slate-100 dark:border-slate-800/70"
-                  >
-                    <td className="px-4 py-3 font-mono font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                  <tr key={m.id} className="border-b last:border-b-0 border-line hover:bg-surface-2 transition-colors">
+                    <td className="px-4 py-3.5 font-mono font-bold text-ink whitespace-nowrap">
                       {m.qcode}
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900 dark:text-white">{m.name}</p>
+                    <td className="px-4 py-3.5">
+                      <p className="font-normal text-ink">{m.name}</p>
                       {m.description && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
-                          {m.description}
-                        </p>
+                        <p className="mt-0.5 text-sm text-ink-soft line-clamp-2">{m.description}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {m.category || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {m.unit || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="px-4 py-3.5 font-mono text-ink-soft">{m.unit || '-'}</td>
+                    <td className="px-4 py-3.5 text-right tabular-nums text-ink-soft whitespace-nowrap">
                       {m.minStock} {m.unit}
                     </td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-ink-soft whitespace-nowrap">
                       {formatDate(m.updatedAt)}
                     </td>
                   </tr>
@@ -133,44 +122,28 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
             </table>
           </div>
 
-          {/* Tampilan kartu untuk HP */}
           <div className="md:hidden space-y-3">
             {filtered.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2"
-              >
+              <div key={m.id} className="rounded-2xl border border-line bg-surface p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {m.qcode}
-                    </p>
-                    <p className="font-semibold text-slate-900 dark:text-white">{m.name}</p>
+                    <p className="font-mono text-base font-bold text-ink">{m.qcode}</p>
+                    <p className="mt-0.5 text-base font-normal text-ink">{m.name}</p>
                   </div>
-                  <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                  <span className="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold bg-out-soft text-out">
                     Habis
                   </span>
                 </div>
-                {m.description && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{m.description}</p>
-                )}
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-slate-500 dark:text-slate-400">Kategori</dt>
-                  <dd className="text-slate-800 dark:text-slate-200 text-right">
-                    {m.category || '-'}
-                  </dd>
-                  <dt className="text-slate-500 dark:text-slate-400">UoM</dt>
-                  <dd className="text-slate-800 dark:text-slate-200 text-right">
-                    {m.unit || '-'}
-                  </dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Stok minimum</dt>
-                  <dd className="text-slate-800 dark:text-slate-200 text-right tabular-nums">
+                {m.description && <p className="text-sm text-ink-soft">{m.description}</p>}
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+                  <dt className="text-ink-soft">UoM</dt>
+                  <dd className="text-ink text-right font-mono">{m.unit || '-'}</dd>
+                  <dt className="text-ink-soft">Stok minimum</dt>
+                  <dd className="text-ink text-right tabular-nums">
                     {m.minStock} {m.unit}
                   </dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Diperbarui</dt>
-                  <dd className="text-slate-800 dark:text-slate-200 text-right">
-                    {formatDate(m.updatedAt)}
-                  </dd>
+                  <dt className="text-ink-soft">Diperbarui</dt>
+                  <dd className="text-ink text-right">{formatDate(m.updatedAt)}</dd>
                 </dl>
               </div>
             ))}

@@ -35,11 +35,10 @@ export async function exportMaterialsToPdf(materials: Material[]): Promise<void>
 
   autoTable(doc, {
     startY: 25,
-    head: [['qcode', 'Nama Material', 'Kategori', 'Satuan', 'Stok', 'Stok Min', 'Status', 'Lokasi', 'Diperbarui']],
+    head: [['Qcode', 'Nama Material', 'Satuan', 'Stok', 'Stok Min', 'Status', 'Lokasi', 'Diperbarui']],
     body: materials.map((m) => [
       m.qcode,
       m.name,
-      m.category,
       m.unit,
       String(m.currentStock),
       String(m.minStock),
@@ -52,11 +51,11 @@ export async function exportMaterialsToPdf(materials: Material[]): Promise<void>
     alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
       0: { cellWidth: 26 },
+      3: { halign: 'right' },
       4: { halign: 'right' },
-      5: { halign: 'right' },
     },
     didParseCell: (data) => {
-      if (data.section === 'body' && data.column.index === 6) {
+      if (data.section === 'body' && data.column.index === 5) {
         if (data.cell.raw === 'Habis') {
           data.cell.styles.textColor = [185, 28, 28];
           data.cell.styles.fontStyle = 'bold';
@@ -87,9 +86,8 @@ export async function exportMaterialsToExcel(materials: Material[]): Promise<voi
   const XLSX = await import('xlsx');
 
   const header = [
-    'qcode',
+    'Qcode',
     'Nama Material',
-    'Kategori',
     'Satuan',
     'Stok Saat Ini',
     'Stok Minimum',
@@ -101,7 +99,6 @@ export async function exportMaterialsToExcel(materials: Material[]): Promise<voi
   const rows = materials.map((m) => [
     m.qcode,
     m.name,
-    m.category,
     m.unit,
     m.currentStock,
     m.minStock,
@@ -115,7 +112,6 @@ export async function exportMaterialsToExcel(materials: Material[]): Promise<voi
   sheet['!cols'] = [
     { wch: 14 },
     { wch: 34 },
-    { wch: 16 },
     { wch: 9 },
     { wch: 13 },
     { wch: 13 },
@@ -123,7 +119,7 @@ export async function exportMaterialsToExcel(materials: Material[]): Promise<voi
     { wch: 18 },
     { wch: 19 },
   ];
-  sheet['!autofilter'] = { ref: `A1:I${rows.length + 1}` };
+  sheet['!autofilter'] = { ref: `A1:H${rows.length + 1}` };
 
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Master Material');

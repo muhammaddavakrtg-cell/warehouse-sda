@@ -101,16 +101,8 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
                 key={it.id}
                 className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] space-y-2"
               >
-                <div className="flex items-center gap-2 text-xs text-[#334155] dark:text-[#D1D5DB] flex-wrap">
-                  <span className="font-mono font-semibold">{it.qcode}</span>
-                  {it.category && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{it.category}</span>
-                    </>
-                  )}
-                </div>
-                <h3 className="font-display font-bold text-base leading-snug">{it.name}</h3>
+                <p className="font-mono text-base font-bold">{it.qcode}</p>
+                <h3 className="font-display font-normal text-base leading-snug">{it.name}</h3>
                 <p className="text-sm text-[#334155] dark:text-[#D1D5DB]">
                   {it.description || 'Tanpa deskripsi'}
                 </p>
@@ -132,7 +124,6 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
                     <th className="py-3.5 px-4 whitespace-nowrap">QCODE</th>
                     <th className="py-3.5 px-4">Nama Material</th>
                     <th className="py-3.5 px-4">Deskripsi</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Kategori</th>
                     <th className="py-3.5 px-4 whitespace-nowrap">Dihapus Oleh</th>
                   </tr>
                 </thead>
@@ -145,15 +136,12 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-[#334155] dark:text-[#D1D5DB]">
                         {formatDateTime(it.deletedAt)}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap">
                         {it.qcode}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold">{it.name}</td>
+                      <td className="py-3.5 px-4 font-normal">{it.name}</td>
                       <td className="py-3.5 px-4 text-[#334155] dark:text-[#D1D5DB]">
                         {it.description || '-'}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-[#334155] dark:text-[#D1D5DB]">
-                        {it.category || '-'}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-[#334155] dark:text-[#D1D5DB]">
                         {it.deletedBy || '-'}

@@ -277,10 +277,10 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
                 </div>
 
                 <div>
-                  <p className="font-mono text-xs font-semibold text-[#334155] dark:text-[#D1D5DB]">
+                  <p className="font-mono text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB]">
                     {log.materialqcode}
                   </p>
-                  <h3 className="font-display font-bold text-base leading-snug">
+                  <h3 className="font-display font-normal text-base leading-snug">
                     {log.materialName}
                   </h3>
                 </div>
@@ -352,11 +352,11 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
                         <TransactionBadge type={log.type} />
                       </td>
                       <td className="py-3.5 px-4">
-                        <p className="font-semibold text-[#0F172A] dark:text-[#F9FAFB]">
-                          {log.materialName}
-                        </p>
-                        <p className="font-mono text-xs text-[#334155] dark:text-[#D1D5DB]">
+                        <p className="font-mono text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB]">
                           {log.materialqcode}
+                        </p>
+                        <p className="font-normal text-[#0F172A] dark:text-[#F9FAFB]">
+                          {log.materialName}
                         </p>
                       </td>
                       <td
