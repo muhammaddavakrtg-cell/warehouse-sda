@@ -1,6 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes,
+  Check,
+  Copy,
   Edit3,
   FileSpreadsheet,
   FileText,
@@ -94,6 +96,39 @@ export function MaterialsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
   const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [selectedMaterial]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopyDescription = async (text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback untuk browser/koneksi non-HTTPS
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setCopied(true);
+    } catch (err) {
+      console.error(err);
+      window.alert('Gagal menyalin deskripsi.');
+    }
+  };
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -451,7 +486,25 @@ export function MaterialsView({
               </dl>
 
               <section>
-                <h4 className="mb-2 text-sm font-semibold text-ink">Deskripsi Lengkap</h4>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-semibold text-ink">Deskripsi Lengkap</h4>
+                  {selectedMaterial.description?.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyDescription(selectedMaterial.description!.trim())}
+                      aria-label="Salin deskripsi"
+                      title="Salin deskripsi"
+                      className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg border border-line text-xs font-semibold text-ink-soft hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer"
+                    >
+                      {copied ? (
+                        <Check className="w-3.5 h-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span aria-live="polite">{copied ? 'Tersalin' : 'Salin'}</span>
+                    </button>
+                  )}
+                </div>
                 <div className="p-4 rounded-xl bg-surface-2 border border-line text-base text-ink whitespace-pre-line leading-relaxed break-words">
                   {selectedMaterial.description?.trim() || 'Tidak ada deskripsi material.'}
                 </div>
