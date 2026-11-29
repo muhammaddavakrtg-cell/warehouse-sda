@@ -612,6 +612,13 @@ export default function App() {
       );
 
       if (existing) {
+        const existingDesc = (existing.description || '').trim();
+        const incomingDesc = (input.description || '').trim();
+        if (existingDesc.toLowerCase() !== incomingDesc.toLowerCase()) {
+          throw new Error(
+            `Gagal: Qcode ${existing.qcode} (${existing.name}) sudah terdaftar dengan deskripsi: "${existingDesc || '-'}"`
+          );
+        }
         const stockBefore = Number(existing.currentStock) || 0;
         const stockAfter = stockBefore + qtyToAdd;
 
@@ -1136,6 +1143,7 @@ export default function App() {
       <MaterialFormModal
         isOpen={matModalOpen}
         editingMaterial={editingMaterial}
+        materials={materials}
         onClose={() => {
           setMatModalOpen(false);
           setEditingMaterial(null);

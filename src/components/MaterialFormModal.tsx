@@ -10,6 +10,7 @@ import type {
 interface MaterialFormModalProps {
   isOpen: boolean;
   editingMaterial: Material | null;
+  materials?: Material[];
   onClose: () => void;
   onCreate: (input: CreateMaterialInput & {
     description?: string;
@@ -38,6 +39,7 @@ function getTodayDateString(): string {
 export function MaterialFormModal({
   isOpen,
   editingMaterial,
+  materials = [],
   onClose,
   onCreate,
   onUpdate,
@@ -50,6 +52,13 @@ export function MaterialFormModal({
   const [uom, setUom] = useState<MaterialUnit>('pcs');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [mismatchPopup, setMismatchPopup] = useState<{
+    qcode: string;
+    name: string;
+    existingDescription: string;
+    enteredDescription: string;
+  } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -73,6 +82,8 @@ export function MaterialFormModal({
         setUom('pcs');
       }
       setErrorMsg('');
+      setMismatchPopup(null);
+      setConfirmOpen(false);
     }
   }, [isOpen, editingMaterial]);
 
@@ -96,15 +107,9 @@ export function MaterialFormModal({
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSave = async () => {
+    setConfirmOpen(false);
     setErrorMsg('');
-
-    if (!isFormValid) {
-      setErrorMsg('Harap lengkapi semua kolom (QCODE, Nama, Deskripsi, Jumlah, Tanggal, dan UoM).');
-      return;
-    }
-
     const qtyValue = Math.max(1, Number(addedQty) || 1);
 
     try {
@@ -140,6 +145,40 @@ export function MaterialFormModal({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!isFormValid) {
+      setErrorMsg('Harap lengkapi semua kolom (QCODE, Nama, Deskripsi, Jumlah, Tanggal, dan UoM).');
+      return;
+    }
+
+    const normalizedQcode = qcode.trim().toUpperCase();
+    const trimmedDesc = description.trim();
+
+    const existingMaterial = materials.find(
+      (m) =>
+        m.qcode.trim().toUpperCase() === normalizedQcode &&
+        (!editingMaterial || m.id !== editingMaterial.id)
+    );
+
+    if (existingMaterial) {
+      const existingDesc = (existingMaterial.description || '').trim();
+      if (existingDesc.toLowerCase() !== trimmedDesc.toLowerCase()) {
+        setMismatchPopup({
+          qcode: existingMaterial.qcode,
+          name: existingMaterial.name,
+          existingDescription: existingDesc || '(Tidak ada deskripsi sebelumnya)',
+          enteredDescription: trimmedDesc,
+        });
+        return;
+      }
+    }
+
+    setConfirmOpen(true);
   };
 
   return (
@@ -182,7 +221,10 @@ export function MaterialFormModal({
                 type="text"
                 required
                 value={qcode}
-                onChange={(e) => setQcode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  setQcode(e.target.value.toUpperCase());
+                  setErrorMsg('');
+                }}
                 placeholder="Contoh: QC-001"
                 className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#15803D]"
               />
@@ -200,7 +242,10 @@ export function MaterialFormModal({
                 type="text"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrorMsg('');
+                }}
                 placeholder="Contoh: Kabel NYM 3x2.5mm"
                 className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
               />
@@ -219,7 +264,10 @@ export function MaterialFormModal({
               rows={2}
               required
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                setErrorMsg('');
+              }}
               placeholder="Tuliskan spesifikasi atau deskripsi material..."
               className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
             />
@@ -368,6 +416,130 @@ export function MaterialFormModal({
           </div>
         </form>
       </div>
+
+      {mismatchPopup && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="desc-mismatch-title"
+          onClick={() => setMismatchPopup(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 id="desc-mismatch-title" className="font-display text-base font-bold text-red-700 dark:text-red-400">
+                Gagal Mencatat Material Masuk — Deskripsi Tidak Sesuai
+              </h3>
+              <p className="text-xs text-[#334155] dark:text-[#D1D5DB]">
+                Qcode ini sudah terdaftar dengan deskripsi material yang berbeda. Berikut data yang sebelumnya diinput:
+              </p>
+            </div>
+
+            <dl className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] divide-y divide-[#CBD5E1] dark:divide-[#374151] text-xs">
+              <div className="px-3.5 py-2.5 flex justify-between gap-3">
+                <dt className="font-semibold text-[#475569] dark:text-[#9CA3AF] shrink-0">Qcode</dt>
+                <dd className="font-mono font-bold text-[#0F172A] dark:text-[#F9FAFB] text-right">
+                  {mismatchPopup.qcode}
+                </dd>
+              </div>
+              <div className="px-3.5 py-2.5 flex justify-between gap-3">
+                <dt className="font-semibold text-[#475569] dark:text-[#9CA3AF] shrink-0">Nama Material</dt>
+                <dd className="font-semibold text-[#0F172A] dark:text-[#F9FAFB] text-right">
+                  {mismatchPopup.name}
+                </dd>
+              </div>
+              <div className="px-3.5 py-2.5 space-y-1">
+                <dt className="font-semibold text-[#475569] dark:text-[#9CA3AF]">
+                  Deskripsi Material Sebelumnya
+                </dt>
+                <dd className="font-medium text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">
+                  {mismatchPopup.existingDescription}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setMismatchPopup(null)}
+                className="min-h-[40px] px-5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+              >
+                Mengerti & Perbaiki
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mat-confirm-title"
+          onClick={() => setConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 id="mat-confirm-title" className="font-display text-base font-bold text-[#0F172A] dark:text-[#F9FAFB]">
+                Konfirmasi Material Masuk
+              </h3>
+              <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">
+                Apakah data material masuk ini sudah sesuai?
+              </p>
+            </div>
+
+            <dl className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] divide-y divide-[#CBD5E1] dark:divide-[#374151] text-xs">
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Qcode</dt>
+                <dd className="font-mono font-bold text-[#0F172A] dark:text-[#F9FAFB]">{qcode.trim().toUpperCase()}</dd>
+              </div>
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Nama Material</dt>
+                <dd className="font-semibold text-[#0F172A] dark:text-[#F9FAFB] text-right">{name.trim()}</dd>
+              </div>
+              <div className="px-3.5 py-2 space-y-0.5">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Deskripsi</dt>
+                <dd className="text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
+              </div>
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Jumlah</dt>
+                <dd className="font-mono font-bold text-[#0F172A] dark:text-[#F9FAFB] tabular-nums">
+                  +{isEdit ? addedStockValue : Math.max(1, Number(addedQty) || 1)} {uom}
+                </dd>
+              </div>
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Tanggal Masuk</dt>
+                <dd className="font-mono text-[#0F172A] dark:text-[#F9FAFB]">{entryDate}</dd>
+              </div>
+            </dl>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-bold border border-[#CBD5E1] dark:border-[#374151] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
+              >
+                Periksa Kembali
+              </button>
+              <button
+                type="button"
+                onClick={executeSave}
+                disabled={isSubmitting}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-bold bg-[#15803D] hover:bg-green-800 dark:bg-[#16A34A] dark:hover:bg-green-700 text-white disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmitting ? 'Menyimpan...' : 'Ya, Sudah Sesuai'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
