@@ -7,7 +7,11 @@ import { LoginView } from './components/LoginView';
 import { LogbookPage, type DeletedMaterialLog } from './components/LogbookPage';
 import { MaterialFormModal } from './components/MaterialFormModal';
 import { MaterialsView } from './components/MaterialsView';
-import { MaterialTransactionsView, type StockLogChanges } from './components/MaterialTransactionsView';
+import {
+  MaterialTransactionsView,
+  type BulkDeleteResult,
+  type StockLogChanges,
+} from './components/MaterialTransactionsView';
 import type { NotificationItem } from './components/NotificationBell';
 import { ProfilePanel } from './components/ProfilePanel';
 import { DepletedMaterialsView } from './components/DepletedMaterialsView';
@@ -953,6 +957,43 @@ export default function App() {
     [assertCanEdit, fetchWarehouseData, pushToast]
   );
 
+  const handleDeleteStockLogs = useCallback(
+    async (targets: StockLog[]): Promise<BulkDeleteResult> => {
+      assertCanEdit();
+      if (!supabase) throw new Error('Konfigurasi Supabase belum terbaca.');
+
+      let deleted = 0;
+      const failed: BulkDeleteResult['failed'] = [];
+
+      // Berurutan (terbaru dulu) memakai RPC yang sama dengan hapus satuan,
+      // sehingga stok dikoreksi dengan aturan yang sama.
+      for (const log of targets) {
+        const { error } = await supabase.rpc('delete_stock_log', { p_log_id: String(log.id) });
+        if (error) {
+          failed.push({
+            log,
+            message: describeRpcError(error, 'Gagal menghapus data transaksi.'),
+          });
+        } else {
+          deleted += 1;
+        }
+      }
+
+      await fetchWarehouseData();
+      if (deleted > 0) {
+        pushToast(
+          'success',
+          'Riwayat dihapus',
+          `${deleted} transaksi dihapus dan stok dikoreksi.${
+            failed.length > 0 ? ` ${failed.length} transaksi gagal dihapus.` : ''
+          }`
+        );
+      }
+      return { deleted, failed };
+    },
+    [assertCanEdit, fetchWarehouseData, pushToast]
+  );
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-300 text-sm font-medium">
@@ -1091,6 +1132,7 @@ export default function App() {
             onAdd={() => handleOpenTransaction('MASUK')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
+            onDeleteLogs={handleDeleteStockLogs}
           />
         )}
 
@@ -1105,6 +1147,7 @@ export default function App() {
             onAdd={() => handleOpenTransaction('KELUAR')}
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
+            onDeleteLogs={handleDeleteStockLogs}
           />
         )}
 

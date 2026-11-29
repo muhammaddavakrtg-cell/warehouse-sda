@@ -30,6 +30,12 @@ interface MaterialTransactionsViewProps {
   onAdd: () => void;
   onUpdateLog: (log: StockLog, changes: StockLogChanges) => Promise<void>;
   onDeleteLog: (log: StockLog) => Promise<void>;
+  onDeleteLogs?: (logs: StockLog[]) => Promise<BulkDeleteResult>;
+}
+
+export interface BulkDeleteResult {
+  deleted: number;
+  failed: { log: StockLog; message: string }[];
 }
 
 interface DiffRow {
@@ -238,6 +244,7 @@ export function MaterialTransactionsView({
   onAdd,
   onUpdateLog,
   onDeleteLog,
+  onDeleteLogs,
 }: MaterialTransactionsViewProps) {
   const cfg = TYPE_CONFIG[type];
 
@@ -264,6 +271,10 @@ export function MaterialTransactionsView({
   const [deleting, setDeleting] = useState<StockLog | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkConfirmText, setBulkConfirmText] = useState('');
+  const [bulkMessage, setBulkMessage] = useState('');
 
   const materialsById = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
 
@@ -436,16 +447,17 @@ export function MaterialTransactionsView({
   };
 
   useEffect(() => {
-    if (!editing && !deleting && !confirmEdit) return;
+    if (!editing && !deleting && !confirmEdit && !bulkOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || busy) return;
       if (confirmEdit) setConfirmEdit(null);
+      else if (bulkOpen) setBulkOpen(false);
       else if (deleting) setDeleting(null);
       else setEditing(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editing, deleting, confirmEdit, busy]);
+  }, [editing, deleting, confirmEdit, bulkOpen, busy]);
 
   const openEdit = (log: StockLog) => {
     setEditing(log);
@@ -592,6 +604,37 @@ export function MaterialTransactionsView({
     }
   };
 
+  const openBulkDelete = () => {
+    setBulkConfirmText('');
+    setBulkMessage('');
+    setBulkOpen(true);
+  };
+
+  const runBulkDelete = async () => {
+    if (!onDeleteLogs || filtered.length === 0) return;
+    setBusy(true);
+    setBulkMessage('');
+    try {
+      const result = await onDeleteLogs(filtered);
+      if (result.failed.length === 0) {
+        setBulkOpen(false);
+      } else {
+        const sample = result.failed
+          .slice(0, 3)
+          .map((f) => `${f.log.materialqcode}: ${f.message}`)
+          .join(' | ');
+        setBulkConfirmText('');
+        setBulkMessage(
+          `${result.deleted} data terhapus, ${result.failed.length} data gagal dihapus. ${sample}`
+        );
+      }
+    } catch (err: any) {
+      setBulkMessage(err?.message || 'Gagal menghapus riwayat.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const deleteMaterial = deleting ? materialsById.get(deleting.materialId) : undefined;
   const deleteImpact: StockImpact | null =
     deleting && deleteMaterial
@@ -700,6 +743,19 @@ export function MaterialTransactionsView({
                 </div>
               )}
             </div>
+          )}
+
+          {canEdit && onDeleteLogs && (
+            <button
+              type="button"
+              disabled={filtered.length === 0}
+              onClick={openBulkDelete}
+              title={`Hapus riwayat ${cfg.title.toLowerCase()} (ujicoba)`}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Hapus Riwayat</span>
+            </button>
           )}
 
           {canEdit && (
@@ -1155,6 +1211,82 @@ export function MaterialTransactionsView({
               className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {busy ? 'Menghapus...' : 'Ya, hapus data'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {bulkOpen && onDeleteLogs && (
+        <Modal
+          labelledBy="bulk-delete-title"
+          onClose={() => !busy && setBulkOpen(false)}
+          maxWidth="max-w-md"
+          layer="z-[60]"
+        >
+          <ModalHeader
+            id="bulk-delete-title"
+            title={`Hapus riwayat ${cfg.title.toLowerCase()}?`}
+            subtitle="Fitur ujicoba. Data yang dihapus tidak dapat dikembalikan"
+            onClose={() => !busy && setBulkOpen(false)}
+          />
+          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 px-3.5 py-2.5 text-sm">
+              <p className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                {fmt(filtered.length)} transaksi akan dihapus
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {hasFilter
+                  ? 'Hanya data yang tampil sesuai filter saat ini.'
+                  : `Seluruh riwayat ${cfg.title.toLowerCase()}.`}
+              </p>
+            </div>
+
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              {type === 'MASUK'
+                ? 'Stok material dikoreksi otomatis: jumlah masuk akan dikurangkan dari stok. Transaksi yang membuat stok menjadi negatif (misalnya sudah ada material keluar) akan dilewati. Hapus riwayat Material Keluar lebih dulu bila perlu.'
+                : 'Stok material dikoreksi otomatis: jumlah keluar akan dikembalikan ke stok.'}
+            </p>
+
+            <div>
+              <label htmlFor="bulk-delete-confirm" className={LABEL_CLASS}>
+                Ketik <strong>HAPUS</strong> untuk melanjutkan
+              </label>
+              <input
+                id="bulk-delete-confirm"
+                type="text"
+                autoComplete="off"
+                value={bulkConfirmText}
+                onChange={(e) => setBulkConfirmText(e.target.value)}
+                disabled={busy}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            {bulkMessage && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-100 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60"
+              >
+                {bulkMessage}
+              </div>
+            )}
+          </div>
+          <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setBulkOpen(false)}
+              disabled={busy}
+              className="h-9 px-4 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={runBulkDelete}
+              disabled={busy || filtered.length === 0 || bulkConfirmText.trim() !== 'HAPUS'}
+              className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {busy ? 'Menghapus...' : `Ya, hapus ${fmt(filtered.length)} data`}
             </button>
           </div>
         </Modal>

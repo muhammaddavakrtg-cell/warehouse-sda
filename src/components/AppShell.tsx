@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -24,6 +24,124 @@ import { ClockCalendarCard } from './ClockCalendarCard';
 import { NotificationBell, type NotificationItem } from './NotificationBell';
 import { ThemeToggle } from './ThemeToggle';
 import { WarehouseAiAssistant } from './WarehouseAiAssistant';
+
+const TRANSACTION_OPTIONS: {
+  type: TransactionType;
+  label: string;
+  hint: string;
+  icon: typeof ArrowDownLeft;
+  iconClass: string;
+}[] = [
+  {
+    type: 'MASUK',
+    label: 'Material Masuk',
+    hint: 'Tambah stok ke gudang',
+    icon: ArrowDownLeft,
+    iconClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400',
+  },
+  {
+    type: 'KELUAR',
+    label: 'Material Keluar',
+    hint: 'Ambil stok dari gudang',
+    icon: ArrowUpRight,
+    iconClass: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400',
+  },
+];
+
+function TransactionMenu({
+  onSelect,
+  variant,
+}: {
+  onSelect: (type: TransactionType) => void;
+  variant: 'desktop' | 'mobile';
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const options = (
+    <div
+      role="menu"
+      aria-label="Pilih jenis transaksi"
+      className={
+        variant === 'desktop'
+          ? 'absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] shadow-2xl p-1.5'
+          : 'mt-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-1.5'
+      }
+    >
+      {TRANSACTION_OPTIONS.map((opt) => {
+        const Icon = opt.icon;
+        return (
+          <button
+            key={opt.type}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onSelect(opt.type);
+            }}
+            className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          >
+            <span
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${opt.iconClass}`}
+            >
+              <Icon className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#0F172A] dark:text-[#F3F4F6] leading-tight">
+                {opt.label}
+              </span>
+              <span className="block text-[11px] text-[#475569] dark:text-[#9CA3AF]">
+                {opt.hint}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div ref={wrapRef} className={variant === 'desktop' ? 'relative' : 'w-full'}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={
+          variant === 'desktop'
+            ? 'inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0'
+            : 'w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] transition-colors cursor-pointer'
+        }
+      >
+        <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Catat Transaksi</span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && options}
+    </div>
+  );
+}
 
 export type NavTab =
   | 'dashboard'
@@ -358,14 +476,7 @@ export function AppShell({
           </div>
 
           <div className="hidden lg:flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenTransaction('MASUK')}
-              className="inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Catat Transaksi</span>
-            </button>
+            <TransactionMenu variant="desktop" onSelect={onOpenTransaction} />
           </div>
         </div>
       </header>
@@ -521,17 +632,13 @@ export function AppShell({
             </div>
 
             <div className="px-3 pt-3 pb-2 space-y-2 border-b border-[#CBD5E1] dark:border-[#374151] shrink-0">
-              <button
-                type="button"
-                onClick={() => {
+              <TransactionMenu
+                variant="mobile"
+                onSelect={(type) => {
                   setMobileMenuOpen(false);
-                  onOpenTransaction('MASUK');
+                  onOpenTransaction(type);
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Catat Transaksi</span>
-              </button>
+              />
 
               <button
                 type="button"
