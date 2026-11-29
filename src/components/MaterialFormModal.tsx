@@ -26,7 +26,7 @@ interface MaterialFormModalProps {
   ) => Promise<void>;
 }
 
-const UOM_OPTIONS: MaterialUnit[] = ['pcs', 'kg', 'roll', 'box', 'meter', 'liter', 'unit'];
+const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
 
 function getTodayDateString(): string {
   const d = new Date();
