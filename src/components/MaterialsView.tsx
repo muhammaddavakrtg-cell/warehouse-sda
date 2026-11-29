@@ -396,9 +396,7 @@ export function MaterialsView({
           >
             <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-line">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-11 h-11 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
-                  <Boxes className="w-5 h-5" aria-hidden="true" />
-                </span>
+                <img src="public/info.png" alt="" className="w-12 h-12 object-contain shrink-0" />
                 <h3 id="material-detail-title" className="font-display text-xl font-bold text-ink">
                   Informasi Material
                 </h3>
