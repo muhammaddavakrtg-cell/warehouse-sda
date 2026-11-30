@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -24,6 +25,25 @@ import { ClockCalendarCard } from './ClockCalendarCard';
 import { NotificationBell, type NotificationItem } from './NotificationBell';
 import { ThemeToggle } from './ThemeToggle';
 import { WarehouseAiAssistant } from './WarehouseAiAssistant';
+
+const SCROLLBAR_CSS = `
+.scroll-modern { scrollbar-gutter: auto; }
+.scroll-modern::-webkit-scrollbar { width: 10px; height: 10px; }
+.scroll-modern::-webkit-scrollbar-track { background: transparent; }
+.scroll-modern::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.scroll-modern::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.22);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+.scroll-modern:hover::-webkit-scrollbar-thumb { background-color: rgba(148, 163, 184, 0.5); }
+.scroll-modern::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, 0.85); }
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-modern { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.45) transparent; }
+}
+`;
 
 const TRANSACTION_OPTIONS: {
   type: TransactionType;
@@ -56,75 +76,96 @@ function TransactionMenu({
   variant: 'desktop' | 'mobile';
 }) {
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('touchstart', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('touchstart', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const options = (
-    <div
-      role="menu"
-      aria-label="Pilih jenis transaksi"
-      className={
-        variant === 'desktop'
-          ? 'absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] shadow-2xl p-1.5'
-          : 'mt-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-1.5'
-      }
-    >
-      {TRANSACTION_OPTIONS.map((opt) => {
-        const Icon = opt.icon;
-        return (
-          <button
-            key={opt.type}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onSelect(opt.type);
+  // Dirender lewat portal ke <body> supaya benar-benar di tengah layar
+  // (header memakai backdrop-blur sehingga elemen fixed di dalamnya ikut terpotong).
+  const dialog =
+    open && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tx-choice-title"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setOpen(false);
             }}
-            className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           >
-            <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${opt.iconClass}`}
-            >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#0F172A] dark:text-[#F3F4F6] leading-tight">
-                {opt.label}
-              </span>
-              <span className="block text-[11px] text-[#475569] dark:text-[#9CA3AF]">
-                {opt.hint}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
+            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] shadow-2xl p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2
+                    id="tx-choice-title"
+                    className="font-display text-base font-bold leading-tight text-[#0F172A] dark:text-[#F9FAFB]"
+                  >
+                    Catat Transaksi
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#475569] dark:text-[#9CA3AF]">
+                    Pilih jenis transaksi yang ingin dicatat
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Tutup"
+                  className="w-8 h-8 -mr-1.5 -mt-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5">
+                {TRANSACTION_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.type}
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onSelect(opt.type);
+                      }}
+                      className="group w-full flex items-center gap-3.5 p-3 rounded-xl border border-[#CBD5E1] dark:border-[#374151] text-left hover:bg-slate-50 dark:hover:bg-gray-800/60 hover:border-slate-400 dark:hover:border-slate-500 transition-colors cursor-pointer"
+                    >
+                      <span
+                        className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${opt.iconClass}`}
+                      >
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB] leading-tight">
+                          {opt.label}
+                        </span>
+                        <span className="block mt-0.5 text-xs text-[#475569] dark:text-[#9CA3AF]">
+                          {opt.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
-    <div ref={wrapRef} className={variant === 'desktop' ? 'relative' : 'w-full'}>
+    <>
       <button
         type="button"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => setOpen(true)}
         className={
           variant === 'desktop'
             ? 'inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0'
@@ -133,13 +174,9 @@ function TransactionMenu({
       >
         <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Catat Transaksi</span>
-        <ChevronDown
-          className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
       </button>
-      {open && options}
-    </div>
+      {dialog}
+    </>
   );
 }
 
@@ -412,6 +449,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F9FAFB] flex flex-col">
+      <style>{SCROLLBAR_CSS}</style>
       <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-[#CBD5E1] dark:border-[#374151] flex items-center">
         <div
           className={`h-full px-3 ${
@@ -510,7 +548,7 @@ export function AppShell({
         </div>
 
         <nav
-          className={`flex-1 py-3 space-y-1.5 overflow-y-auto overflow-x-hidden ${
+          className={`scroll-modern flex-1 py-3 space-y-1.5 overflow-y-auto overflow-x-hidden ${
             sidebarCollapsed ? 'px-2' : 'px-3'
           }`}
           aria-label="Navigasi Utama"
@@ -661,7 +699,7 @@ export function AppShell({
               )}
             </div>
 
-            <nav className="flex-1 px-3 py-3 space-y-1.5 overflow-y-auto" aria-label="Menu Mobile">
+            <nav className="scroll-modern flex-1 px-3 py-3 space-y-1.5 overflow-y-auto" aria-label="Menu Mobile">
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
