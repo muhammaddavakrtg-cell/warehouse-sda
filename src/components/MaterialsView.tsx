@@ -300,40 +300,56 @@ export function MaterialsView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 xl:hidden">
             {filteredMaterials.map((item) => {
               const status = getStockStatus(item.currentStock, item.minStock);
-              const hasDescription = Boolean((item.description || '').trim());
+              const desc = (item.description || '').trim();
               return (
                 <article
                   key={item.id}
                   className="p-4 rounded-2xl bg-surface border border-line flex flex-col gap-3.5"
                 >
-                  <div className="text-center">
-                    <p className="font-mono text-sm font-bold tracking-wide text-ink">{item.qcode}</p>
-                    <h3 className="mt-0.5 font-display font-normal text-base leading-snug break-words">
-                      {item.name}
-                    </h3>
-                    <div className="mt-2 flex justify-center">
-                      <StockStatusBadge status={status} />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-sm font-bold tracking-wide text-ink">
+                        {item.qcode}
+                      </p>
+                      <h3 className="mt-0.5 font-display font-normal text-base leading-snug break-words">
+                        {item.name}
+                      </h3>
+                    </div>
+                    <div className="w-2/5 shrink-0 border-l border-line pl-3">
+                      <p className="text-[11px] font-semibold text-ink-soft mb-1">
+                        Deskripsi Material
+                      </p>
+                      {desc ? (
+                        <DescriptionCell
+                          text={desc}
+                          onReadMore={() => setSelectedMaterial(item)}
+                        />
+                      ) : (
+                        <span className="text-xs text-ink-soft">-</span>
+                      )}
                     </div>
                   </div>
 
-                  {hasDescription && (
-                    <div className="border-t border-line pt-3">{renderDescriptionPreview(item)}</div>
-                  )}
+                  <div className="flex justify-start">
+                    <StockStatusBadge status={status} />
+                  </div>
 
                   <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2.5 text-center">
                     <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">UoM</span>
+                      <p className="mt-0.5 text-sm font-mono font-semibold text-center">
+                        {item.unit || '-'}
+                      </p>
+                    </div>
+                    <div className="px-2">
                       <span className="block text-[11px] text-ink-soft">Stok Minimum</span>
-                      <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink">
+                      <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink text-center">
                         {formatNumber(item.minStock)}
                       </p>
                     </div>
                     <div className="px-2">
-                      <span className="block text-[11px] text-ink-soft">UoM</span>
-                      <p className="mt-0.5 text-sm font-mono font-semibold">{item.unit || '-'}</p>
-                    </div>
-                    <div className="px-2">
                       <span className="block text-[11px] text-ink-soft">Stok Saat Ini</span>
-                      <p className="mt-0.5 text-lg font-display font-extrabold tabular-nums leading-tight">
+                      <p className="mt-0.5 text-lg font-display font-extrabold tabular-nums leading-tight text-center">
                         {formatNumber(item.currentStock)}
                       </p>
                     </div>
@@ -371,11 +387,11 @@ export function MaterialsView({
             <div className="scroll-modern overflow-x-auto">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
-                  <col className="w-48" />
+                  <col className="w-56" />
                   <col />
-                  <col className="w-28" />
-                  <col className="w-28" />
-                  <col className="w-28" />
+                  <col className="w-24" />
+                  <col className="w-32" />
+                  <col className="w-32" />
                   <col className="w-32" />
                   {!readOnly && <col className="w-28" />}
                 </colgroup>
@@ -383,8 +399,8 @@ export function MaterialsView({
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
                     <th className="py-3 px-3 text-left">Qcode &amp; Nama Material</th>
                     <th className="py-3 px-3 text-left">Deskripsi Material</th>
-                    <th className="py-3 px-3 text-center">Stok Minimum</th>
                     <th className="py-3 px-3 text-center">UoM</th>
+                    <th className="py-3 px-3 text-center">Stok Minimum</th>
                     <th className="py-3 px-3 text-center">Stok Saat Ini</th>
                     <th className="py-3 px-3 text-center">Status</th>
                     {!readOnly && <th className="py-3 px-3 text-center">Aksi</th>}
@@ -399,12 +415,12 @@ export function MaterialsView({
                           <p className="font-mono text-sm font-bold text-ink">{item.qcode}</p>
                           <p className="mt-0.5 font-normal text-ink break-words">{item.name}</p>
                         </td>
-                        <td className="py-3 px-3">{renderDescriptionPreview(item)}</td>
-                        <td className="py-3 px-3 text-center font-mono font-semibold tabular-nums text-ink">
-                          {formatNumber(item.minStock)}
-                        </td>
+                        <td className="py-3 px-3 text-left">{renderDescriptionPreview(item)}</td>
                         <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                           {item.unit || '-'}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-semibold tabular-nums text-ink">
+                          {formatNumber(item.minStock)}
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
                           {formatNumber(item.currentStock)}

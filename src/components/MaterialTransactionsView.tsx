@@ -750,24 +750,25 @@ export function MaterialTransactionsView({
   const renderDetail = (log: StockLog) => {
     const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
     const usageValue = notes || '-';
+    const items = [
+      { label: 'Pengambil', value: log.party || '-' },
+      { label: 'Area Penggunaan', value: log.pic || '-' },
+      { label: 'Penggunaan', value: usageValue, clamp: true },
+    ];
+
     return (
       <div className="space-y-0.5 text-xs leading-snug">
-        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
-          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
-          {usageValue}
-        </p>
-        <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">Nama Pengambil: </span>
-          {log.party || '-'}
-        </p>
-        <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">Area: </span>
-          {log.pic || '-'}
-        </p>
-        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
-          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
-          {usageValue}
-        </p>
+        {items.map((row) => (
+          <div key={row.label} className="flex items-start text-slate-800 dark:text-slate-200">
+            <span className="w-32 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
+              <span>{row.label}</span>
+              <span>:</span>
+            </span>
+            <span className={row.clamp ? 'line-clamp-1 break-words' : 'break-words'}>
+              {row.value}
+            </span>
+          </div>
+        ))}
       </div>
     );
   };
