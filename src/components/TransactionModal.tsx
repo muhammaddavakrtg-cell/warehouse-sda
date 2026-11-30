@@ -186,7 +186,7 @@ export function TransactionModal({
           </button>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+        <form onSubmit={handleFormSubmit} className="scroll-modern flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
           <div className="relative">
             <label
               htmlFor="tx-material-search"
@@ -230,7 +230,7 @@ export function TransactionModal({
             </div>
 
             {dropdownOpen && (
-              <div className="mt-1 rounded-xl border border-line bg-surface shadow-lg max-h-48 overflow-y-auto divide-y divide-line">
+              <div className="scroll-modern mt-1 rounded-xl border border-line bg-surface shadow-lg max-h-48 overflow-y-auto divide-y divide-line">
                 {filteredMaterials.length === 0 ? (
                   <p className="px-3.5 py-2.5 text-xs text-ink-soft">
                     {availableMaterials.length === 0

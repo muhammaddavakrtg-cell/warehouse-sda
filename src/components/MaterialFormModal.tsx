@@ -68,7 +68,6 @@ const POPUP_ANIMATION_CSS = `
 
 const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
 
-// Samakan huruf besar-kecil dan spasi berlebih supaya perbedaan sepele tidak dianggap tidak sesuai.
 function normalizeText(value: string | undefined | null): string {
   return (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -369,7 +368,7 @@ export function MaterialFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+        <form onSubmit={handleSubmit} className="scroll-modern flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
@@ -424,7 +423,7 @@ export function MaterialFormModal({
             </label>
             <textarea
               id="mat-description"
-              rows={2}
+              rows={4}
               required
               value={description}
               onChange={(e) => {
@@ -432,7 +431,7 @@ export function MaterialFormModal({
                 setErrorMsg('');
               }}
               placeholder="Tuliskan spesifikasi atau deskripsi material..."
-              className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+              className="scroll-modern w-full min-h-[112px] px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-[#15803D]"
             />
           </div>
 
@@ -664,7 +663,7 @@ export function MaterialFormModal({
                     <span className="block text-slate-500 dark:text-slate-400 font-medium">
                       Deskripsi Tersimpan
                     </span>
-                    <p className="text-slate-700 dark:text-slate-300 line-clamp-2 break-words">
+                    <p className="scroll-modern max-h-24 overflow-y-auto pr-1 text-slate-700 dark:text-slate-300 whitespace-pre-line break-words">
                       {duplicatePopup.existingMaterial.description}
                     </p>
                   </div>
@@ -704,7 +703,7 @@ export function MaterialFormModal({
           onClick={() => setMismatchPopup(null)}
         >
           <div
-            className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
+            className="scroll-modern w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-1">
@@ -815,7 +814,7 @@ export function MaterialFormModal({
               </div>
               <div className="px-3.5 py-2 space-y-0.5">
                 <dt className="text-[#475569] dark:text-[#9CA3AF]">Deskripsi</dt>
-                <dd className="text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
+                <dd className="scroll-modern max-h-28 overflow-y-auto pr-1 text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
               </div>
               <div className="px-3.5 py-2 flex justify-between gap-3">
                 <dt className="text-[#475569] dark:text-[#9CA3AF]">Jumlah</dt>

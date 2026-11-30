@@ -368,7 +368,7 @@ export function MaterialsView({
           </div>
 
           <div className="hidden xl:block rounded-2xl bg-surface border border-line overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="scroll-modern overflow-x-auto">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
                   <col className="w-44" />

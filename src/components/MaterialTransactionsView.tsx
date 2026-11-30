@@ -902,7 +902,7 @@ export function MaterialTransactionsView({
         </div>
       ) : (
         <>
-          <div className="hidden md:block rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] overflow-x-auto">
+          <div className="scroll-modern hidden md:block rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
@@ -1009,7 +1009,7 @@ export function MaterialTransactionsView({
             onClose={() => setEditing(null)}
           />
           <form onSubmit={handleEditSubmit} className="flex flex-col min-h-0">
-            <div className="px-5 pb-4 space-y-3 overflow-y-auto">
+            <div className="scroll-modern px-5 pb-4 space-y-3 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="edit-qcode" className={`${LABEL_CLASS} flex items-center gap-1`}>
@@ -1136,8 +1136,8 @@ export function MaterialTransactionsView({
                   }
                   className={
                     type === 'MASUK'
-                      ? 'w-full min-h-[9rem] px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20'
-                      : `${INPUT_CLASS} !h-auto min-h-9 py-2 leading-snug break-words resize-y`
+                      ? 'w-full min-h-[9rem] px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 scroll-modern bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20'
+                      : `scroll-modern ${INPUT_CLASS} !h-auto min-h-9 py-2 leading-snug break-words resize-y`
                   }
                 />
               </div>
@@ -1184,7 +1184,7 @@ export function MaterialTransactionsView({
             subtitle="Pastikan data yang diubah sudah benar"
             onClose={() => !busy && setConfirmEdit(null)}
           />
-          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
+          <div className="scroll-modern px-5 pb-4 space-y-3 overflow-y-auto">
             <MaterialSummary qcode={confirmEdit.log.materialqcode} name={confirmEdit.log.materialName} />
 
             <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
@@ -1249,7 +1249,7 @@ export function MaterialTransactionsView({
             subtitle="Data yang dihapus tidak dapat dikembalikan"
             onClose={() => !busy && setDeleting(null)}
           />
-          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
+          <div className="scroll-modern px-5 pb-4 space-y-3 overflow-y-auto">
             <MaterialSummary qcode={deleting.materialqcode} name={deleting.materialName} />
 
             <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -1324,7 +1324,7 @@ export function MaterialTransactionsView({
             subtitle="Fitur ujicoba. Data yang dihapus tidak dapat dikembalikan"
             onClose={() => !busy && setBulkOpen(false)}
           />
-          <div className="px-5 pb-4 space-y-3 overflow-y-auto">
+          <div className="scroll-modern px-5 pb-4 space-y-3 overflow-y-auto">
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/50 px-3.5 py-2.5 text-sm">
               <p className="font-semibold text-slate-900 dark:text-white">
                 Seluruh riwayat Material Masuk dan Material Keluar akan dihapus
