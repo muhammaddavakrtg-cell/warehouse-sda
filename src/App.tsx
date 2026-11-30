@@ -935,7 +935,6 @@ export default function App() {
       });
       if (error) throw new Error(describeRpcError(error, 'Gagal memperbarui data transaksi.'));
 
-      // QCODE / nama pada catatan transaksi (salinan teks di stock_logs, bukan data master).
       const labelUpdates: Record<string, string> = {};
       if (changes.materialqcode !== undefined) labelUpdates.material_qcode = changes.materialqcode;
       if (changes.materialName !== undefined) labelUpdates.material_name = changes.materialName;
@@ -991,8 +990,6 @@ export default function App() {
       assertCanEdit();
       if (!supabase) throw new Error('Konfigurasi Supabase belum terbaca.');
 
-      // Ambil semua id langsung dari database (per halaman 1000 baris),
-      // supaya data yang melebihi batas tampilan juga ikut terhapus.
       const PAGE = 1000;
       const fetchIds = async (type: 'KELUAR' | 'MASUK'): Promise<string[]> => {
         const ids: string[] = [];
@@ -1012,7 +1009,6 @@ export default function App() {
         return ids;
       };
 
-      // Keluar dulu (stok kembali), baru masuk (stok berkurang) agar stok tidak negatif.
       const targetIds = [...(await fetchIds('KELUAR')), ...(await fetchIds('MASUK'))];
 
       let deleted = 0;
@@ -1025,8 +1021,6 @@ export default function App() {
           continue;
         }
 
-        // Transaksi milik material yang sudah dihapus tidak bisa lewat fungsi stok
-        // (tidak ada stok yang perlu dikoreksi), jadi baris riwayatnya dihapus langsung.
         if (/material sudah tidak ada/i.test(error.message ?? '')) {
           const { data: removed, error: directError } = await supabase
             .from('stock_logs')
@@ -1260,6 +1254,15 @@ export default function App() {
         onClose={() => {
           setMatModalOpen(false);
           setEditingMaterial(null);
+        }}
+        onSwitchToEdit={(existingMat) => {
+          setEditingMaterial(existingMat);
+          setMatModalOpen(true);
+          pushToast(
+            'info',
+            'Mode Edit Diaktifkan',
+            `Langsung membuka data ${existingMat.qcode} — ${existingMat.name}.`
+          );
         }}
         onCreate={handleCreateMaterial}
         onUpdate={handleUpdateMaterial}

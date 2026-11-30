@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Edit3, X } from 'lucide-react';
 import type {
   CreateMaterialInput,
   Material,
@@ -12,6 +12,10 @@ interface MaterialFormModalProps {
   editingMaterial: Material | null;
   materials?: Material[];
   onClose: () => void;
+  onSwitchToEdit?: (
+    existingMaterial: Material,
+    draft?: { addedQty?: number; description?: string; entryDate?: string }
+  ) => void;
   onCreate: (input: CreateMaterialInput & {
     description?: string;
     entryDate?: string;
@@ -25,6 +29,42 @@ interface MaterialFormModalProps {
     }
   ) => Promise<void>;
 }
+
+const POPUP_ANIMATION_CSS = `
+@keyframes duplicatePopupIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes radarPing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  75%, 100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.animate-duplicate-popup {
+  animation: duplicatePopupIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-radar-ping {
+  animation: radarPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+`;
 
 const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
 
@@ -94,6 +134,7 @@ export function MaterialFormModal({
   editingMaterial,
   materials = [],
   onClose,
+  onSwitchToEdit,
   onCreate,
   onUpdate,
 }: MaterialFormModalProps) {
@@ -102,9 +143,14 @@ export function MaterialFormModal({
   const [description, setDescription] = useState('');
   const [addedQty, setAddedQty] = useState<number>(1);
   const [entryDate, setEntryDate] = useState<string>(() => getTodayDateString());
-  const [uom, setUom] = useState<MaterialUnit>('pcs');
+  const [uom, setUom] = useState<MaterialUnit>('PCS');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [duplicatePopup, setDuplicatePopup] = useState<{
+    existingMaterial: Material;
+    enteredName: string;
+    enteredDescription: string;
+  } | null>(null);
   const [mismatchPopup, setMismatchPopup] = useState<{
     qcode: string;
     existingName: string;
@@ -135,9 +181,10 @@ export function MaterialFormModal({
         setDescription('');
         setAddedQty(1);
         setEntryDate(getTodayDateString());
-        setUom('pcs');
+        setUom('PCS');
       }
       setErrorMsg('');
+      setDuplicatePopup(null);
       setMismatchPopup(null);
       setConfirmOpen(false);
     }
@@ -161,6 +208,20 @@ export function MaterialFormModal({
       const base = Number.isFinite(Number(prev)) ? Number(prev) : 0;
       return Math.max(isEdit ? 0 : 1, base + delta);
     });
+  };
+
+  const checkExistingQcodeOnBlur = () => {
+    if (isEdit) return;
+    const normalizedQcode = qcode.trim().toUpperCase();
+    if (!normalizedQcode) return;
+    const found = materials.find((m) => m.qcode.trim().toUpperCase() === normalizedQcode);
+    if (found) {
+      setDuplicatePopup({
+        existingMaterial: found,
+        enteredName: name.trim(),
+        enteredDescription: description.trim(),
+      });
+    }
   };
 
   const executeSave = async () => {
@@ -216,20 +277,35 @@ export function MaterialFormModal({
     const trimmedDesc = description.trim();
     const trimmedName = name.trim();
 
-    const existingMaterial = materials.find(
+    if (!isEdit) {
+      const existingMaterial = materials.find(
+        (m) => m.qcode.trim().toUpperCase() === normalizedQcode
+      );
+
+      if (existingMaterial) {
+        setDuplicatePopup({
+          existingMaterial,
+          enteredName: trimmedName,
+          enteredDescription: trimmedDesc,
+        });
+        return;
+      }
+    }
+
+    const existingOther = materials.find(
       (m) =>
         m.qcode.trim().toUpperCase() === normalizedQcode &&
         (!editingMaterial || m.id !== editingMaterial.id)
     );
 
-    if (existingMaterial) {
-      const existingDesc = (existingMaterial.description || '').trim();
-      const existingName = (existingMaterial.name || '').trim();
+    if (existingOther) {
+      const existingDesc = (existingOther.description || '').trim();
+      const existingName = (existingOther.name || '').trim();
       const nameDiffers = normalizeText(existingName) !== normalizeText(trimmedName);
       const descriptionDiffers = normalizeText(existingDesc) !== normalizeText(trimmedDesc);
       if (nameDiffers || descriptionDiffers) {
         setMismatchPopup({
-          qcode: existingMaterial.qcode,
+          qcode: existingOther.qcode,
           existingName: existingName || '(Tidak ada nama sebelumnya)',
           enteredName: trimmedName,
           existingDescription: existingDesc || '(Tidak ada deskripsi sebelumnya)',
@@ -244,6 +320,27 @@ export function MaterialFormModal({
     setConfirmOpen(true);
   };
 
+  const handleTriggerAutoEdit = () => {
+    if (!duplicatePopup) return;
+    const target = duplicatePopup.existingMaterial;
+    const draft = {
+      addedQty: Number(addedQty) > 0 ? Number(addedQty) : 0,
+      description: description.trim() || target.description || '',
+      entryDate,
+    };
+    setDuplicatePopup(null);
+
+    if (onSwitchToEdit) {
+      onSwitchToEdit(target, draft);
+    } else {
+      setQcode(target.qcode);
+      setName(target.name);
+      setDescription(draft.description);
+      setAddedQty(draft.addedQty);
+      setUom(target.unit);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
@@ -251,6 +348,8 @@ export function MaterialFormModal({
       aria-modal="true"
       aria-labelledby="mat-modal-title"
     >
+      <style>{POPUP_ANIMATION_CSS}</style>
+
       <div className="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] shadow-2xl overflow-hidden">
         <div className="sm:hidden pt-2 pb-1 flex justify-center">
           <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-gray-700" />
@@ -284,6 +383,7 @@ export function MaterialFormModal({
                 type="text"
                 required
                 value={qcode}
+                onBlur={checkExistingQcodeOnBlur}
                 onChange={(e) => {
                   setQcode(e.target.value.toUpperCase());
                   setErrorMsg('');
@@ -479,6 +579,121 @@ export function MaterialFormModal({
           </div>
         </form>
       </div>
+
+      {duplicatePopup && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qcode-exists-title"
+          onClick={() => setDuplicatePopup(null)}
+        >
+          <div
+            className="animate-duplicate-popup w-full max-w-md rounded-3xl bg-white dark:bg-[#0F172A] border border-amber-300/90 dark:border-amber-500/40 shadow-[0_24px_60px_-15px_rgba(245,158,11,0.28)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative px-5 pt-5 pb-4 bg-gradient-to-br from-amber-50 via-orange-50/70 to-transparent dark:from-amber-950/40 dark:via-orange-950/20 dark:to-transparent border-b border-amber-200/70 dark:border-amber-800/40">
+              <div className="flex items-start gap-3.5">
+                <div className="relative shrink-0 mt-0.5">
+                  <span className="animate-radar-ping absolute inset-0 rounded-2xl bg-amber-400/40 dark:bg-amber-500/30" />
+                  <div className="relative w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 flex items-center justify-center font-display text-lg font-extrabold">
+                    !
+                  </div>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-200/80 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                    Perhatian · QCODE Terdaftar
+                  </span>
+                  <h3
+                    id="qcode-exists-title"
+                    className="mt-1 font-display text-base font-extrabold text-slate-900 dark:text-white leading-snug"
+                  >
+                    Material Sudah Ada di Database
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Kode{' '}
+                    <span className="font-mono font-bold text-amber-800 dark:text-amber-300">
+                      {duplicatePopup.existingMaterial.qcode}
+                    </span>{' '}
+                    sudah terdaftar. Klik tombol edit di bawah untuk langsung mengubah atau menambah stok material ini tanpa perlu mencari ulang.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDuplicatePopup(null)}
+                  aria-label="Tutup peringatan"
+                  className="w-8 h-8 -mr-1 -mt-1 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3.5">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#090D16] p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">QCODE</span>
+                  <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white">
+                    {duplicatePopup.existingMaterial.qcode}
+                  </span>
+                </div>
+
+                <div className="flex items-start justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">
+                    Nama Tersimpan
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white text-right break-words">
+                    {duplicatePopup.existingMaterial.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">
+                    Stok Saat Ini
+                  </span>
+                  <span className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {Number(duplicatePopup.existingMaterial.currentStock) || 0}{' '}
+                    {duplicatePopup.existingMaterial.unit}
+                  </span>
+                </div>
+
+                {duplicatePopup.existingMaterial.description && (
+                  <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1">
+                    <span className="block text-slate-500 dark:text-slate-400 font-medium">
+                      Deskripsi Tersimpan
+                    </span>
+                    <p className="text-slate-700 dark:text-slate-300 line-clamp-2 break-words">
+                      {duplicatePopup.existingMaterial.description}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDuplicatePopup(null)}
+                  className="min-h-[42px] px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Ubah QCODE
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTriggerAutoEdit}
+                  className="flex-1 min-h-[42px] px-4 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 shadow-md shadow-amber-500/20 inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Edit Material Ini</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {mismatchPopup && (
         <div
