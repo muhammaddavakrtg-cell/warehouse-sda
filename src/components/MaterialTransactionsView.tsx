@@ -723,19 +723,51 @@ export function MaterialTransactionsView({
     );
   };
 
-  const renderDetail = (log: StockLog) => {
-    const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
+  const renderMaterialSummaryLines = (log: StockLog) => {
+    const takenLabel = type === 'KELUAR' ? 'Jumlah Diambil' : 'Jumlah Masuk';
     return (
       <div className="space-y-0.5 text-xs leading-snug">
+        <p className="text-slate-800 dark:text-slate-200 tabular-nums">
+          <span className="text-slate-400 dark:text-slate-500">Stok Terakhir: </span>
+          <span className="font-semibold">{fmt(log.stockBefore)}</span>
+          <span className="mx-1.5 text-slate-300 dark:text-slate-600">|</span>
+          <span className="text-slate-400 dark:text-slate-500">{takenLabel}: </span>
+          <span className={`font-bold ${cfg.qtyText}`}>
+            {cfg.sign}
+            {fmt(log.quantity)} {log.materialUnit}
+          </span>
+        </p>
+        <p className="text-slate-800 dark:text-slate-200 tabular-nums">
+          <span className="text-slate-400 dark:text-slate-500">Stok Saat Ini: </span>
+          <span className="font-bold text-slate-900 dark:text-white">
+            {fmt(log.stockAfter)} {log.materialUnit}
+          </span>
+        </p>
+      </div>
+    );
+  };
+
+  const renderDetail = (log: StockLog) => {
+    const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
+    const usageValue = notes || '-';
+    return (
+      <div className="space-y-0.5 text-xs leading-snug">
+        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
+          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
+          {usageValue}
+        </p>
         <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">{cfg.partyLabel}: </span>
+          <span className="text-slate-400 dark:text-slate-500">Nama Pengambil: </span>
           {log.party || '-'}
         </p>
         <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">{cfg.picLabel}: </span>
+          <span className="text-slate-400 dark:text-slate-500">Area: </span>
           {log.pic || '-'}
         </p>
-        {notes && <p className="text-slate-500 dark:text-slate-400 line-clamp-1">{notes}</p>}
+        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
+          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
+          {usageValue}
+        </p>
       </div>
     );
   };
@@ -908,8 +940,6 @@ export function MaterialTransactionsView({
                 <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
                   <th className="px-3 py-2 font-semibold whitespace-nowrap">Tanggal</th>
                   <th className="px-3 py-2 font-semibold">Material</th>
-                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Jumlah</th>
-                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok</th>
                   <th className="px-3 py-2 font-semibold">Keterangan</th>
                   {canEdit && <th className="px-3 py-2 font-semibold text-right">Aksi</th>}
                 </tr>
@@ -925,25 +955,10 @@ export function MaterialTransactionsView({
                         {formatTime(log.createdAt)}
                       </p>
                     </td>
-                    <td className="px-3 py-2 max-w-[260px]">
-                      <p className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
-                        {log.materialqcode}
-                      </p>
-                      <p className="font-semibold text-xs leading-snug truncate" title={log.materialName}>
-                        {log.materialName}
-                      </p>
+                    <td className="px-3 py-2 min-w-[240px]">
+                      {renderMaterialSummaryLines(log)}
                     </td>
-                    <td className={`px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap ${cfg.qtyText}`}>
-                      {cfg.sign}
-                      {fmt(log.quantity)} {log.materialUnit}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400">
-                      {fmt(log.stockBefore)} →{' '}
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {fmt(log.stockAfter)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 max-w-[240px]">{renderDetail(log)}</td>
+                    <td className="px-3 py-2 max-w-[280px]">{renderDetail(log)}</td>
                     {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
                   </tr>
                 ))}
@@ -957,26 +972,13 @@ export function MaterialTransactionsView({
                 key={log.id}
                 className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-3 space-y-2"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
-                      {log.materialqcode}
-                    </p>
-                    <p className="text-xs font-semibold leading-snug">{log.materialName}</p>
-                  </div>
-                  <p className={`shrink-0 text-xs font-bold tabular-nums ${cfg.qtyText}`}>
-                    {cfg.sign}
-                    {fmt(log.quantity)} {log.materialUnit}
-                  </p>
-                </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     {formatDate(getLogDate(log))}
                   </span>
-                  <span className="tabular-nums">
-                    Stok {fmt(log.stockBefore)} → {fmt(log.stockAfter)}
-                  </span>
+                  <span>{formatTime(log.createdAt)}</span>
                 </div>
+                {renderMaterialSummaryLines(log)}
                 {renderDetail(log)}
                 {canEdit && renderActions(log)}
               </div>

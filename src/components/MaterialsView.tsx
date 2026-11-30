@@ -322,20 +322,20 @@ export function MaterialsView({
 
                   <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2.5 text-center">
                     <div className="px-2">
-                      <span className="block text-[11px] text-ink-soft">Min. Stok</span>
-                      <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink-soft">
+                      <span className="block text-[11px] text-ink-soft">Stok Minimum</span>
+                      <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink">
                         {formatNumber(item.minStock)}
                       </p>
+                    </div>
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">UoM</span>
+                      <p className="mt-0.5 text-sm font-mono font-semibold">{item.unit || '-'}</p>
                     </div>
                     <div className="px-2">
                       <span className="block text-[11px] text-ink-soft">Stok Saat Ini</span>
                       <p className="mt-0.5 text-lg font-display font-extrabold tabular-nums leading-tight">
                         {formatNumber(item.currentStock)}
                       </p>
-                    </div>
-                    <div className="px-2">
-                      <span className="block text-[11px] text-ink-soft">UoM</span>
-                      <p className="mt-0.5 text-sm font-mono font-semibold">{item.unit || '-'}</p>
                     </div>
                   </div>
 
@@ -371,9 +371,9 @@ export function MaterialsView({
             <div className="scroll-modern overflow-x-auto">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
-                  <col className="w-44" />
+                  <col className="w-48" />
                   <col />
-                  <col className="w-24" />
+                  <col className="w-28" />
                   <col className="w-28" />
                   <col className="w-28" />
                   <col className="w-32" />
@@ -381,14 +381,11 @@ export function MaterialsView({
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
-                    <th className="py-3 px-3 text-center">Qcode dan Nama Material</th>
+                    <th className="py-3 px-3 text-left">Qcode &amp; Nama Material</th>
                     <th className="py-3 px-3 text-left">Deskripsi Material</th>
-                    <th className="py-3 px-3 text-center">Min. Stok</th>
+                    <th className="py-3 px-3 text-center">Stok Minimum</th>
+                    <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center">Stok Saat Ini</th>
-                    <th className="py-3 px-3 text-center leading-tight">
-                      <span className="block">Unit of Measure</span>
-                      <span className="block">(UoM)</span>
-                    </th>
                     <th className="py-3 px-3 text-center">Status</th>
                     {!readOnly && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
@@ -398,19 +395,19 @@ export function MaterialsView({
                     const status = getStockStatus(item.currentStock, item.minStock);
                     return (
                       <tr key={item.id} className="hover:bg-surface-2 transition-colors">
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-3 px-3 text-left">
                           <p className="font-mono text-sm font-bold text-ink">{item.qcode}</p>
                           <p className="mt-0.5 font-normal text-ink break-words">{item.name}</p>
                         </td>
                         <td className="py-3 px-3">{renderDescriptionPreview(item)}</td>
-                        <td className="py-3 px-3 text-center font-mono tabular-nums text-ink-soft">
+                        <td className="py-3 px-3 text-center font-mono font-semibold tabular-nums text-ink">
                           {formatNumber(item.minStock)}
-                        </td>
-                        <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
-                          {formatNumber(item.currentStock)}
                         </td>
                         <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                           {item.unit || '-'}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
+                          {formatNumber(item.currentStock)}
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex justify-center">
