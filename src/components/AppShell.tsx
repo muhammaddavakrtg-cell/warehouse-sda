@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Boxes,
   CalendarDays,
@@ -48,23 +49,42 @@ const SCROLLBAR_CSS = `
 const TRANSACTION_OPTIONS: {
   type: TransactionType;
   label: string;
-  hint: string;
+  tagline: string;
+  description: string;
+  example: string;
+  cta: string;
   icon: typeof ArrowDownLeft;
   iconClass: string;
+  accentClass: string;
+  cardClass: string;
 }[] = [
   {
     type: 'MASUK',
     label: 'Material Masuk',
-    hint: 'Tambah stok ke gudang',
+    tagline: 'Barang DATANG ke gudang',
+    description:
+      'Pilih ini jika ada material yang baru diterima dan disimpan di gudang. Stok material akan BERTAMBAH.',
+    example: 'Contoh: kiriman dari supplier, material kembali dari produksi.',
+    cta: 'Isi Material Masuk',
     icon: ArrowDownLeft,
     iconClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400',
+    accentClass: 'text-emerald-700 dark:text-emerald-400',
+    cardClass:
+      'border-emerald-200 bg-emerald-50/50 hover:border-emerald-500 hover:bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40',
   },
   {
     type: 'KELUAR',
     label: 'Material Keluar',
-    hint: 'Ambil stok dari gudang',
+    tagline: 'Barang DIAMBIL dari gudang',
+    description:
+      'Pilih ini jika ada material yang diambil dari gudang untuk dipakai atau dikirim keluar. Stok material akan BERKURANG.',
+    example: 'Contoh: pemakaian untuk produksi, pengambilan untuk perbaikan.',
+    cta: 'Isi Material Keluar',
     icon: ArrowUpRight,
     iconClass: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400',
+    accentClass: 'text-orange-700 dark:text-orange-400',
+    cardClass:
+      'border-orange-200 bg-orange-50/50 hover:border-orange-500 hover:bg-orange-50 dark:border-orange-900/60 dark:bg-orange-950/20 dark:hover:border-orange-500 dark:hover:bg-orange-950/40',
   },
 ];
 
@@ -100,7 +120,7 @@ function TransactionMenu({
               if (e.target === e.currentTarget) setOpen(false);
             }}
           >
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] shadow-2xl p-5">
+            <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] shadow-2xl p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2
@@ -110,7 +130,7 @@ function TransactionMenu({
                     Catat Transaksi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#475569] dark:text-[#9CA3AF]">
-                    Pilih jenis transaksi yang ingin dicatat
+                    Apa yang terjadi pada material? Pilih salah satu di bawah ini.
                   </p>
                 </div>
                 <button
@@ -123,7 +143,7 @@ function TransactionMenu({
                 </button>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-2.5">
+              <div className="mt-5 grid grid-cols-1 gap-3">
                 {TRANSACTION_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   return (
@@ -134,25 +154,44 @@ function TransactionMenu({
                         setOpen(false);
                         onSelect(opt.type);
                       }}
-                      className="group w-full flex items-center gap-3.5 p-3 rounded-xl border border-[#CBD5E1] dark:border-[#374151] text-left hover:bg-slate-50 dark:hover:bg-gray-800/60 hover:border-slate-400 dark:hover:border-slate-500 transition-colors cursor-pointer"
+                      className={`group w-full text-left p-4 rounded-2xl border-2 transition-colors cursor-pointer ${opt.cardClass}`}
                     >
-                      <span
-                        className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${opt.iconClass}`}
-                      >
-                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      <span className="flex items-start gap-3.5">
+                        <span
+                          className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${opt.iconClass}`}
+                        >
+                          <Icon className="w-6 h-6" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-base font-bold leading-tight text-[#0F172A] dark:text-[#F9FAFB]">
+                            {opt.label}
+                          </span>
+                          <span className={`block mt-0.5 text-xs font-semibold ${opt.accentClass}`}>
+                            {opt.tagline}
+                          </span>
+                        </span>
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB] leading-tight">
-                          {opt.label}
-                        </span>
-                        <span className="block mt-0.5 text-xs text-[#475569] dark:text-[#9CA3AF]">
-                          {opt.hint}
-                        </span>
+                      <span className="block mt-3 text-sm leading-relaxed text-[#334155] dark:text-[#D1D5DB]">
+                        {opt.description}
+                      </span>
+                      <span className="block mt-1.5 text-xs leading-relaxed text-[#475569] dark:text-[#9CA3AF]">
+                        {opt.example}
+                      </span>
+                      <span className={`mt-3 inline-flex items-center gap-1.5 text-sm font-bold ${opt.accentClass}`}>
+                        {opt.cta}
+                        <ArrowRight
+                          className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
                       </span>
                     </button>
                   );
                 })}
               </div>
+
+              <p className="mt-4 text-center text-xs text-[#475569] dark:text-[#9CA3AF]">
+                Anda akan langsung diarahkan ke halaman dan formulir pengisian.
+              </p>
             </div>
           </div>,
           document.body
@@ -303,6 +342,13 @@ export function AppShell({
   const handleSelectTab = (tab: NavTab) => {
     onTabChange(tab);
     setMobileMenuOpen(false);
+  };
+
+  // Pilih jenis transaksi -> langsung pindah ke halaman masing-masing,
+  // lalu langsung buka formulir isian (dikerjakan oleh onOpenTransaction).
+  const handleStartTransaction = (type: TransactionType) => {
+    onTabChange(type === 'MASUK' ? 'incoming' : 'outgoing');
+    onOpenTransaction(type);
   };
 
   const renderMaterialsGroup = (mobile: boolean) => {
@@ -514,7 +560,7 @@ export function AppShell({
           </div>
 
           <div className="hidden lg:flex items-center gap-3 shrink-0">
-            <TransactionMenu variant="desktop" onSelect={onOpenTransaction} />
+            <TransactionMenu variant="desktop" onSelect={handleStartTransaction} />
           </div>
         </div>
       </header>
@@ -674,7 +720,7 @@ export function AppShell({
                 variant="mobile"
                 onSelect={(type) => {
                   setMobileMenuOpen(false);
-                  onOpenTransaction(type);
+                  handleStartTransaction(type);
                 }}
               />
 
