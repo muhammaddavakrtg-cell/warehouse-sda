@@ -482,7 +482,7 @@ export function MaterialsView({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="scroll-modern flex-1 overflow-y-auto px-6 py-5">
               <dl className="rounded-xl border border-line divide-y divide-line overflow-hidden">
                 <div className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:gap-4 px-4 py-3.5">
                   <dt className="text-sm font-medium text-ink-soft">Qcode</dt>

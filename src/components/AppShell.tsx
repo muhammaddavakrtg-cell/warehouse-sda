@@ -296,7 +296,7 @@ export function AppShell({
       ((n.id !== 'users' && n.id !== 'activity') || canManageUsers)
   );
   const depletedCount = materials.filter((m) => Number(m.currentStock) <= 0).length;
-  const currentTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Dashboard';
+  const currentTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Main Dashboard
   const userInitial = (userName || 'U').charAt(0).toUpperCase();
   const avatarNode = avatarUrl ? (
     <img
