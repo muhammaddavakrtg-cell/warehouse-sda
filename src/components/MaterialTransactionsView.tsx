@@ -1128,15 +1128,17 @@ export function MaterialTransactionsView({
                 </label>
                 <textarea
                   id="edit-notes"
-                  rows={type === 'MASUK' ? 6 : 4}
+                  rows={type === 'MASUK' ? 6 : 1}
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder={
                     type === 'KELUAR' ? 'Opsional (contoh: perbaikan pompa, penggantian sensor)' : undefined
                   }
-                  className={`w-full ${
-                    type === 'MASUK' ? 'min-h-[9rem]' : 'min-h-[6.5rem]'
-                  } px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20`}
+                  className={
+                    type === 'MASUK'
+                      ? 'w-full min-h-[9rem] px-3.5 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 break-words resize-y transition focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20'
+                      : `${INPUT_CLASS} !h-auto min-h-9 py-2 leading-snug break-words resize-y`
+                  }
                 />
               </div>
 

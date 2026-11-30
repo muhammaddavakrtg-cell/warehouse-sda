@@ -40,10 +40,16 @@ export function TransactionModal({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
 
+  // Material dengan stok 0 (atau kurang) tidak boleh dikeluarkan lagi.
+  const availableMaterials = useMemo(
+    () => materials.filter((m) => Number(m.currentStock) > 0),
+    [materials]
+  );
+
   useEffect(() => {
     if (isOpen) {
       const preselected =
-        (initialMaterialId && materials.find((m) => m.id === initialMaterialId)) ||
+        (initialMaterialId && availableMaterials.find((m) => m.id === initialMaterialId)) ||
         null;
       setMaterialId(preselected?.id ?? '');
       setMaterialSearch(preselected ? `${preselected.qcode} — ${preselected.name}` : '');
@@ -55,17 +61,17 @@ export function TransactionModal({
       setErrorMsg('');
       setConfirmOpen(false);
     }
-  }, [isOpen, initialMaterialId, materials]);
+  }, [isOpen, initialMaterialId, availableMaterials]);
 
   const selectedMaterial = useMemo(
-    () => materials.find((m) => m.id === materialId) ?? null,
-    [materials, materialId]
+    () => availableMaterials.find((m) => m.id === materialId) ?? null,
+    [availableMaterials, materialId]
   );
 
   const filteredMaterials = useMemo(() => {
     const q = materialSearch.trim().toLowerCase();
-    if (!q) return materials.slice(0, MAX_SUGGESTIONS);
-    return materials
+    if (!q) return availableMaterials.slice(0, MAX_SUGGESTIONS);
+    return availableMaterials
       .filter(
         (m) =>
           m.qcode.toLowerCase().includes(q) ||
@@ -73,7 +79,7 @@ export function TransactionModal({
           (m.description || '').toLowerCase().includes(q)
       )
       .slice(0, MAX_SUGGESTIONS);
-  }, [materials, materialSearch]);
+  }, [availableMaterials, materialSearch]);
 
   if (!isOpen) return null;
 
@@ -227,7 +233,9 @@ export function TransactionModal({
               <div className="mt-1 rounded-xl border border-line bg-surface shadow-lg max-h-48 overflow-y-auto divide-y divide-line">
                 {filteredMaterials.length === 0 ? (
                   <p className="px-3.5 py-2.5 text-xs text-ink-soft">
-                    Material tidak ditemukan.
+                    {availableMaterials.length === 0
+                      ? 'Tidak ada material dengan stok tersedia.'
+                      : 'Material tidak ditemukan atau stoknya sudah habis.'}
                   </p>
                 ) : (
                   filteredMaterials.map((m) => (
