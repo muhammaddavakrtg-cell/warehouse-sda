@@ -150,6 +150,7 @@ export function MaterialFormModal({
     enteredName: string;
     enteredDescription: string;
   } | null>(null);
+  const [dismissedDuplicateQcode, setDismissedDuplicateQcode] = useState<string | null>(null);
   const [mismatchPopup, setMismatchPopup] = useState<{
     qcode: string;
     existingName: string;
@@ -184,10 +185,43 @@ export function MaterialFormModal({
       }
       setErrorMsg('');
       setDuplicatePopup(null);
+      setDismissedDuplicateQcode(null);
       setMismatchPopup(null);
       setConfirmOpen(false);
     }
   }, [isOpen, editingMaterial]);
+
+  useEffect(() => {
+    if (!isOpen || isEdit) {
+      setDuplicatePopup(null);
+      return;
+    }
+
+    const normalizedQcode = qcode.trim().toUpperCase();
+    if (!normalizedQcode) {
+      setDuplicatePopup(null);
+      return;
+    }
+
+    const found = materials.find(
+      (m) => m.qcode.trim().toUpperCase() === normalizedQcode
+    );
+
+    if (!found) {
+      setDuplicatePopup(null);
+      return;
+    }
+
+    if (dismissedDuplicateQcode === normalizedQcode) {
+      return;
+    }
+
+    setDuplicatePopup((prev) => ({
+      existingMaterial: found,
+      enteredName: prev?.enteredName ?? name.trim(),
+      enteredDescription: prev?.enteredDescription ?? description.trim(),
+    }));
+  }, [isOpen, isEdit, qcode, materials, dismissedDuplicateQcode, name, description]);
 
   if (!isOpen) return null;
 
@@ -384,7 +418,9 @@ export function MaterialFormModal({
                 value={qcode}
                 onBlur={checkExistingQcodeOnBlur}
                 onChange={(e) => {
-                  setQcode(e.target.value.toUpperCase());
+                  const nextVal = e.target.value.toUpperCase();
+                  setQcode(nextVal);
+                  setDismissedDuplicateQcode(null);
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: QC-001"
@@ -585,7 +621,10 @@ export function MaterialFormModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="qcode-exists-title"
-          onClick={() => setDuplicatePopup(null)}
+          onClick={() => {
+            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
+            setDuplicatePopup(null);
+          }}
         >
           <div
             className="animate-duplicate-popup w-full max-w-md rounded-3xl bg-white dark:bg-[#0F172A] border border-amber-300/90 dark:border-amber-500/40 shadow-[0_24px_60px_-15px_rgba(245,158,11,0.28)] overflow-hidden"
@@ -621,7 +660,10 @@ export function MaterialFormModal({
 
                 <button
                   type="button"
-                  onClick={() => setDuplicatePopup(null)}
+                  onClick={() => {
+            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
+            setDuplicatePopup(null);
+          }}
                   aria-label="Tutup peringatan"
                   className="w-8 h-8 -mr-1 -mt-1 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
@@ -673,7 +715,10 @@ export function MaterialFormModal({
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => setDuplicatePopup(null)}
+                  onClick={() => {
+            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
+            setDuplicatePopup(null);
+          }}
                   className="min-h-[42px] px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   Ubah QCODE
