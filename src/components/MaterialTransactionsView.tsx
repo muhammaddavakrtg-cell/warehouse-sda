@@ -100,12 +100,12 @@ const fmt = (n: number) => Number(n).toLocaleString('id-ID', { maximumFractionDi
 const withExitDate = (notes: string, date: string) =>
   EXIT_DATE_RE.test(notes)
     ? notes.replace(EXIT_DATE_RE, `Tanggal Keluar: ${date}`)
-    : `${notes ? `${notes} Â· ` : ''}Tanggal Keluar: ${date}`;
+    : `${notes ? `${notes} · ` : ''}Tanggal Keluar: ${date}`;
 
 const cleanNotes = (log: StockLog) =>
   (log.notes || '')
     .replace(EXIT_DATE_RE, '')
-    .replace(/^[\sÂ·|]+|[\sÂ·|]+$/g, '')
+    .replace(/^[\s·|]+|[\s·|]+$/g, '')
     .trim();
 
 const TYPE_CONFIG = {
@@ -407,7 +407,7 @@ export function MaterialTransactionsView({
             <td style="font-family:monospace;">${escapeHtml(log.materialqcode)}</td>
             <td>${escapeHtml(log.materialName)}</td>
             <td style="text-align:right;font-weight:700;">${cfg.sign}${fmt(log.quantity)} ${escapeHtml(log.materialUnit)}</td>
-            <td style="text-align:center;">${fmt(log.stockBefore)} â†’ ${fmt(log.stockAfter)}</td>
+            <td style="text-align:center;">${fmt(log.stockBefore)} → ${fmt(log.stockAfter)}</td>
             <td>${escapeHtml(log.party || '-')}</td>
             <td>${escapeHtml(log.pic || '-')}</td>
             <td>${escapeHtml(notes || '-')}</td>
@@ -434,7 +434,7 @@ export function MaterialTransactionsView({
       </head>
       <body>
         <h1>Laporan Khusus ${escapeHtml(cfg.title)}</h1>
-        <p class="meta">Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))} Â· Total baris: ${rowsToExport.length} (hanya ${escapeHtml(cfg.title)})</p>
+        <p class="meta">Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))} · Total baris: ${rowsToExport.length} (hanya ${escapeHtml(cfg.title)})</p>
         <table>
           <thead>
             <tr>
@@ -736,45 +736,37 @@ export function MaterialTransactionsView({
   );
 
   const renderDetail = (log: StockLog) => {
-  const isIncoming = type === 'MASUK';
-  const notes = isIncoming ? (log.notes || '').trim() : cleanNotes(log);
-  const notesValue = notes || '-';
-  const items = isIncoming
-    ? [
-        { label: cfg.partyLabel, value: log.party || '-' },
-        { label: cfg.picLabel, value: log.pic || '-' },
-        { label: 'Keterangan', value: notesValue, clamp: true },
-      ]
-    : [
-        { label: cfg.partyLabel, value: log.party || '-' },
-        { label: cfg.picLabel, value: log.pic || '-' },
-        { label: 'Penggunaan', value: notesValue, clamp: true },
-      ];
+    const isIncoming = type === 'MASUK';
+    const notes = isIncoming ? (log.notes || '').trim() : cleanNotes(log);
+    const notesValue = notes || '-';
+    const items = isIncoming
+      ? [
+          { label: cfg.partyLabel, value: log.party || '-' },
+          { label: cfg.picLabel, value: log.pic || '-' },
+          { label: 'Keterangan', value: notesValue, clamp: true },
+        ]
+      : [
+          { label: cfg.partyLabel, value: log.party || '-' },
+          { label: cfg.picLabel, value: log.pic || '-' },
+          { label: 'Penggunaan', value: notesValue, clamp: true },
+        ];
 
-  return (
-    <div className="space-y-0.5 text-xs leading-snug">
-      {items.map((row) => (
-        <div key={row.label} className="flex items-start text-slate-800 dark:text-slate-200">
-          <span className="w-32 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
-            <span>{row.label}</span>
-            <span>:</span>
-          </span>
-          <span className={row.clamp ? 'line-clamp-1 break-words' : 'break-words'}>
-            {row.value}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-};
-```[cite: 10]
-
-Dengan perubahan ini, saat `type === 'MASUK'`, kolom **Keterangan** akan tampil sebagai:
-* `Sumber : Material Baru` (atau `Penambahan Stok (QCODE Terdaftar)`)
-* `PIC : Muhammad Dava`
-* `Keterangan : ...`[cite: 10, 11]
-
-Apakah kamu mau sekalian saya buatkan file `MaterialTransactionsView.tsx` lengkapnya dengan perubahan ini?
+    return (
+      <div className="space-y-0.5 text-xs leading-snug">
+        {items.map((row) => (
+          <div key={row.label} className="flex items-start text-slate-800 dark:text-slate-200">
+            <span className="w-32 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
+              <span>{row.label}</span>
+              <span>:</span>
+            </span>
+            <span className={row.clamp ? 'line-clamp-1 break-words' : 'break-words'}>
+              {row.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-3.5">
