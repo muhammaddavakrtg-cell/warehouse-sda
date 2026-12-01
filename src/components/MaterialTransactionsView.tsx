@@ -749,26 +749,26 @@ export function MaterialTransactionsView({
       return (
         <div className="space-y-1 text-xs leading-snug">
           <div className="flex items-start text-slate-800 dark:text-slate-200">
-            <span className="w-28 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
+            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
               <span>{cfg.partyLabel}</span>
               <span>:</span>
             </span>
             <span className="break-words">{log.party || '-'}</span>
           </div>
           <div className="flex items-start text-slate-800 dark:text-slate-200">
-            <span className="w-28 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
+            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
               <span>{cfg.picLabel}</span>
               <span>:</span>
             </span>
             <span className="break-words">{log.pic || '-'}</span>
           </div>
           <div className="flex items-center text-slate-800 dark:text-slate-200">
-            <span className="w-28 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
+            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
               <span>Keterangan</span>
               <span>:</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 font-semibold">
-              <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-[11px] leading-none text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0">
+              <Check className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>berhasil di tambahkan</span>
             </span>
           </div>
@@ -997,7 +997,7 @@ export function MaterialTransactionsView({
                     <td className="px-3 py-2 whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-white">
                       {fmt(log.stockAfter)} {log.materialUnit}
                     </td>
-                    <td className="px-3 py-2 min-w-[240px] max-w-[320px]">{renderDetail(log)}</td>
+                    <td className="px-3 py-2 min-w-[260px] max-w-[360px]">{renderDetail(log)}</td>
                     {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
                   </tr>
                 ))}
