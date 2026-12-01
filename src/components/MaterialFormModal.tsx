@@ -162,6 +162,8 @@ export function MaterialFormModal({
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const isEdit = Boolean(editingMaterial);
+
   useEffect(() => {
     if (isOpen) {
       if (editingMaterial) {
@@ -225,7 +227,6 @@ export function MaterialFormModal({
 
   if (!isOpen) return null;
 
-  const isEdit = Boolean(editingMaterial);
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
 
   const isFormValid =
