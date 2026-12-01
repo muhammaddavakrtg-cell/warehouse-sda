@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight,
-  Check,
   Download,
   FileSpreadsheet,
+  Info,
   FileText,
   Lock,
   Pencil,
@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Material, StockLog, TransactionType } from '../types/warehouse';
+import { PageInfoModal } from './PageInfoModal';
 
 export interface StockLogChanges {
   quantity: number;
@@ -36,6 +37,7 @@ interface MaterialTransactionsViewProps {
   onUpdateLog: (log: StockLog, changes: StockLogChanges) => Promise<void>;
   onDeleteLog: (log: StockLog) => Promise<void>;
   onDeleteAllLogs?: () => Promise<BulkDeleteResult>;
+  onNavigateToMaster?: () => void;
 }
 
 export interface BulkDeleteResult {
@@ -253,6 +255,7 @@ export function MaterialTransactionsView({
   onUpdateLog,
   onDeleteLog,
   onDeleteAllLogs,
+  onNavigateToMaster,
 }: MaterialTransactionsViewProps) {
   const cfg = TYPE_CONFIG[type];
   // Pada Material Masuk, Sumber dan PIC dikunci (tidak bisa diubah dari form edit).
@@ -265,6 +268,7 @@ export function MaterialTransactionsView({
   const [dateTo, setDateTo] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(true);
 
   const [editing, setEditing] = useState<StockLog | null>(null);
   const [formQty, setFormQty] = useState('');
@@ -323,6 +327,7 @@ export function MaterialTransactionsView({
 
   useEffect(() => {
     setDownloadMenuOpen(false);
+    setInfoOpen(true);
   }, [type]);
 
   const stats = useMemo(() => {
@@ -357,10 +362,7 @@ export function MaterialTransactionsView({
     const csvLines = [
       headers.join(','),
       ...rowsToExport.map((log) => {
-        const notes =
-          type === 'MASUK'
-            ? 'berhasil di tambahkan'
-            : cleanNotes(log);
+        const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
         const cells = [
           cfg.title,
           getLogDate(log) || '-',
@@ -404,10 +406,7 @@ export function MaterialTransactionsView({
 
     const tableRows = rowsToExport
       .map((log) => {
-        const notes =
-          type === 'MASUK'
-            ? 'berhasil di tambahkan'
-            : cleanNotes(log);
+        const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
         return `
           <tr>
             <td>${escapeHtml(formatDate(getLogDate(log)))}</td>
@@ -698,7 +697,6 @@ export function MaterialTransactionsView({
   const deleteBlocked = !deleteMaterial || (deleteImpact ? deleteImpact.to < 0 : false);
 
   const visibleLogs = filtered.slice(0, visibleCount);
-  const takenLabel = type === 'KELUAR' ? 'Stok yang di ambil' : 'Jumlah Masuk';
 
   const renderActions = (log: StockLog) => {
     const missing = !materialsById.has(log.materialId);
@@ -731,71 +729,51 @@ export function MaterialTransactionsView({
     );
   };
 
-  const renderMaterialIdentity = (log: StockLog) => (
-    <div>
-      <p className="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400">
-        {log.materialqcode || '-'}
-      </p>
-      <p className="font-semibold text-slate-900 dark:text-slate-100 break-words">
-        {log.materialName}
-      </p>
-    </div>
-  );
-
-  const renderDetail = (log: StockLog) => {
-    const isIncoming = type === 'MASUK';
-
-    if (isIncoming) {
-      return (
-        <div className="space-y-1 text-xs leading-snug">
-          <div className="flex items-start text-slate-800 dark:text-slate-200">
-            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
-              <span>{cfg.partyLabel}</span>
-              <span>:</span>
-            </span>
-            <span className="break-words">{log.party || '-'}</span>
-          </div>
-          <div className="flex items-start text-slate-800 dark:text-slate-200">
-            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
-              <span>{cfg.picLabel}</span>
-              <span>:</span>
-            </span>
-            <span className="break-words">{log.pic || '-'}</span>
-          </div>
-          <div className="flex items-center text-slate-800 dark:text-slate-200">
-            <span className="w-24 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
-              <span>Keterangan</span>
-              <span>:</span>
-            </span>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-[11px] leading-none text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0">
-              <Check className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>berhasil di tambahkan</span>
-            </span>
-          </div>
-        </div>
-      );
-    }
-
-    const notesValue = cleanNotes(log) || '-';
-    const items = [
-      { label: cfg.partyLabel, value: log.party || '-' },
-      { label: cfg.picLabel, value: log.pic || '-' },
-      { label: 'Penggunaan', value: notesValue, clamp: true },
-    ];
-
+  const renderMaterialSummaryLines = (log: StockLog) => {
+    const takenLabel = type === 'KELUAR' ? 'Jumlah Diambil' : 'Jumlah Masuk';
     return (
       <div className="space-y-0.5 text-xs leading-snug">
-        {items.map((row) => (
-          <div key={row.label} className="flex items-start text-slate-800 dark:text-slate-200">
-            <span className="w-32 shrink-0 text-slate-400 dark:text-slate-500 flex items-center justify-between pr-2">
-              <span>{row.label}</span>
-              <span>:</span>
-            </span>
-            <span className={row.clamp ? 'line-clamp-1 break-words' : 'break-words'}>
-              {row.value}
-            </span>
-          </div>
-        ))}
+        <p className="text-slate-800 dark:text-slate-200 tabular-nums">
+          <span className="text-slate-400 dark:text-slate-500">Stok Terakhir: </span>
+          <span className="font-semibold">{fmt(log.stockBefore)}</span>
+          <span className="mx-1.5 text-slate-300 dark:text-slate-600">|</span>
+          <span className="text-slate-400 dark:text-slate-500">{takenLabel}: </span>
+          <span className={`font-bold ${cfg.qtyText}`}>
+            {cfg.sign}
+            {fmt(log.quantity)} {log.materialUnit}
+          </span>
+        </p>
+        <p className="text-slate-800 dark:text-slate-200 tabular-nums">
+          <span className="text-slate-400 dark:text-slate-500">Stok Saat Ini: </span>
+          <span className="font-bold text-slate-900 dark:text-white">
+            {fmt(log.stockAfter)} {log.materialUnit}
+          </span>
+        </p>
+      </div>
+    );
+  };
+
+  const renderDetail = (log: StockLog) => {
+    const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
+    const usageValue = notes || '-';
+    return (
+      <div className="space-y-0.5 text-xs leading-snug">
+        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
+          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
+          {usageValue}
+        </p>
+        <p className="text-slate-800 dark:text-slate-200">
+          <span className="text-slate-400 dark:text-slate-500">Nama Pengambil: </span>
+          {log.party || '-'}
+        </p>
+        <p className="text-slate-800 dark:text-slate-200">
+          <span className="text-slate-400 dark:text-slate-500">Area: </span>
+          {log.pic || '-'}
+        </p>
+        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
+          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
+          {usageValue}
+        </p>
       </div>
     );
   };
@@ -805,7 +783,18 @@ export function MaterialTransactionsView({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h2 className="font-display text-base font-bold tracking-tight lg:hidden">{cfg.title}</h2>
-          <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">{cfg.description}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">{cfg.description}</p>
+            <button
+              type="button"
+              onClick={() => setInfoOpen(true)}
+              title={`Lihat informasi halaman ${cfg.title}`}
+              aria-label={`Informasi halaman ${cfg.title}`}
+              className="inline-flex items-center justify-center w-5 h-5 rounded-full text-slate-400 hover:text-[#1D4ED8] dark:hover:text-[#3B82F6] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              <Info className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -967,10 +956,7 @@ export function MaterialTransactionsView({
               <thead>
                 <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
                   <th className="px-3 py-2 font-semibold whitespace-nowrap">Tanggal</th>
-                  <th className="px-3 py-2 font-semibold">QCODE dan Nama Material</th>
-                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok Terakhir</th>
-                  <th className="px-3 py-2 font-semibold whitespace-nowrap">{takenLabel}</th>
-                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok saat ini</th>
+                  <th className="px-3 py-2 font-semibold">Material</th>
                   <th className="px-3 py-2 font-semibold">Keterangan</th>
                   {canEdit && <th className="px-3 py-2 font-semibold text-right">Aksi</th>}
                 </tr>
@@ -986,18 +972,10 @@ export function MaterialTransactionsView({
                         {formatTime(log.createdAt)}
                       </p>
                     </td>
-                    <td className="px-3 py-2 min-w-[200px]">{renderMaterialIdentity(log)}</td>
-                    <td className="px-3 py-2 whitespace-nowrap font-semibold tabular-nums text-slate-800 dark:text-slate-200">
-                      {fmt(log.stockBefore)} {log.materialUnit}
+                    <td className="px-3 py-2 min-w-[240px]">
+                      {renderMaterialSummaryLines(log)}
                     </td>
-                    <td className={`px-3 py-2 whitespace-nowrap font-bold tabular-nums ${cfg.qtyText}`}>
-                      {cfg.sign}
-                      {fmt(log.quantity)} {log.materialUnit}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-white">
-                      {fmt(log.stockAfter)} {log.materialUnit}
-                    </td>
-                    <td className="px-3 py-2 min-w-[260px] max-w-[360px]">{renderDetail(log)}</td>
+                    <td className="px-3 py-2 max-w-[280px]">{renderDetail(log)}</td>
                     {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
                   </tr>
                 ))}
@@ -1017,28 +995,7 @@ export function MaterialTransactionsView({
                   </span>
                   <span>{formatTime(log.createdAt)}</span>
                 </div>
-                {renderMaterialIdentity(log)}
-                <div className="space-y-0.5 text-xs leading-snug tabular-nums">
-                  <p className="text-slate-800 dark:text-slate-200">
-                    <span className="text-slate-400 dark:text-slate-500">Stok Terakhir: </span>
-                    <span className="font-semibold">
-                      {fmt(log.stockBefore)} {log.materialUnit}
-                    </span>
-                  </p>
-                  <p className="text-slate-800 dark:text-slate-200">
-                    <span className="text-slate-400 dark:text-slate-500">{takenLabel}: </span>
-                    <span className={`font-bold ${cfg.qtyText}`}>
-                      {cfg.sign}
-                      {fmt(log.quantity)} {log.materialUnit}
-                    </span>
-                  </p>
-                  <p className="text-slate-800 dark:text-slate-200">
-                    <span className="text-slate-400 dark:text-slate-500">Stok saat ini: </span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {fmt(log.stockAfter)} {log.materialUnit}
-                    </span>
-                  </p>
-                </div>
+                {renderMaterialSummaryLines(log)}
                 {renderDetail(log)}
                 {canEdit && renderActions(log)}
               </div>
@@ -1061,6 +1018,12 @@ export function MaterialTransactionsView({
           </div>
         </>
       )}
+
+      <PageInfoModal
+        variant={infoOpen ? type : null}
+        onClose={() => setInfoOpen(false)}
+        onGoToMaster={onNavigateToMaster}
+      />
 
       {editing && (
         <Modal labelledBy="edit-log-title" onClose={() => setEditing(null)} maxWidth="max-w-xl">

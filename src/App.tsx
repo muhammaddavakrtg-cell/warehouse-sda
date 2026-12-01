@@ -15,6 +15,7 @@ import {
 import type { NotificationItem } from './components/NotificationBell';
 import { ProfilePanel } from './components/ProfilePanel';
 import { DepletedMaterialsView } from './components/DepletedMaterialsView';
+import { PageInfoModal } from './components/PageInfoModal';
 import { UserManagementPanel } from './components/UserManagementPanel';
 import { ToastContainer } from './components/ToastContainer';
 import { TransactionModal } from './components/TransactionModal';
@@ -142,6 +143,7 @@ export default function App() {
   const [txInitialType, setTxInitialType] = useState<TransactionType>('MASUK');
   const [txInitialMaterialId, setTxInitialMaterialId] = useState<string | undefined>(undefined);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [depletedInfoOpen, setDepletedInfoOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Material | null>(null);
 
   const [matModalOpen, setMatModalOpen] = useState(false);
@@ -176,6 +178,12 @@ export default function App() {
       return {};
     }
   });
+
+  useEffect(() => {
+    if (activeTab === 'depleted') {
+      setDepletedInfoOpen(true);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     try {
@@ -1197,6 +1205,7 @@ export default function App() {
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
             onDeleteAllLogs={handleDeleteAllStockLogs}
+            onNavigateToMaster={() => setActiveTab('materials')}
           />
         )}
 
@@ -1212,11 +1221,19 @@ export default function App() {
             onUpdateLog={handleUpdateStockLog}
             onDeleteLog={handleDeleteStockLog}
             onDeleteAllLogs={handleDeleteAllStockLogs}
+            onNavigateToMaster={() => setActiveTab('materials')}
           />
         )}
 
         {activeTab === 'depleted' && (
-          <DepletedMaterialsView materials={materials} isLoading={isLoading} />
+          <>
+            <DepletedMaterialsView materials={materials} isLoading={isLoading} />
+            <PageInfoModal
+              variant={depletedInfoOpen ? 'HABIS' : null}
+              onClose={() => setDepletedInfoOpen(false)}
+              onGoToMaster={() => setActiveTab('materials')}
+            />
+          </>
         )}
 
         {activeTab === 'logbook' && isStaffLevel && (
