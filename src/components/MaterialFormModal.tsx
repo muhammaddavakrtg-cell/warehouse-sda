@@ -1,21 +1,18 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy, Edit3, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Copy, Package, Pencil, TriangleAlert, X } from 'lucide-react';
 import type {
   CreateMaterialInput,
   Material,
   MaterialUnit,
   UpdateMaterialInput,
 } from '../types/warehouse';
+import { formatNumber } from '../utils/warehouse';
 
 interface MaterialFormModalProps {
   isOpen: boolean;
   editingMaterial: Material | null;
   materials?: Material[];
   onClose: () => void;
-  onSwitchToEdit?: (
-    existingMaterial: Material,
-    draft?: { addedQty?: number; description?: string; entryDate?: string }
-  ) => void;
   onCreate: (input: CreateMaterialInput & {
     description?: string;
     entryDate?: string;
@@ -30,44 +27,47 @@ interface MaterialFormModalProps {
   ) => Promise<void>;
 }
 
-const POPUP_ANIMATION_CSS = `
-@keyframes duplicatePopupIn {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.95);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
+const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
 
-@keyframes radarPing {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.65;
-  }
-  75%, 100% {
-    transform: scale(1.45);
-    opacity: 0;
-  }
+// Animasi pop up "Material sudah terdaftar" (otomatis nonaktif jika pengguna memilih reduced motion).
+const DUP_POPUP_CSS = `
+@keyframes dup-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dup-pop-in {
+  0% { opacity: 0; transform: translateY(20px) scale(.92) }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.015) }
+  100% { opacity: 1; transform: translateY(0) scale(1) }
 }
-
-.animate-duplicate-popup {
-  animation: duplicatePopupIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+@keyframes dup-ring { 0% { transform: scale(.9); opacity: .55 } 100% { transform: scale(2); opacity: 0 } }
+@keyframes dup-wiggle {
+  0%, 100% { transform: rotate(0) }
+  15% { transform: rotate(-12deg) }
+  30% { transform: rotate(10deg) }
+  45% { transform: rotate(-7deg) }
+  60% { transform: rotate(5deg) }
+  75% { transform: rotate(-2deg) }
 }
-
-.animate-radar-ping {
-  animation: radarPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+@keyframes dup-sheen { 0% { transform: translateX(-130%) skewX(-18deg) } 60%, 100% { transform: translateX(330%) skewX(-18deg) } }
+@keyframes dup-rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes dup-slide-down { from { opacity: 0; transform: translateY(-8px) scale(.98) } to { opacity: 1; transform: none } }
+.dup-backdrop { animation: dup-fade-in .2s ease-out both }
+.dup-card { animation: dup-pop-in .5s cubic-bezier(.22, 1, .36, 1) both }
+.dup-ring { opacity: 0; animation: dup-ring 1.9s ease-out infinite }
+.dup-ring.dup-ring-2 { animation-delay: .95s }
+.dup-icon { animation: dup-wiggle .9s .4s ease-in-out both }
+.dup-sheen { position: relative; overflow: hidden }
+.dup-sheen::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent);
+  animation: dup-sheen 2.8s 1.2s ease-in-out infinite;
+}
+.dup-rise { animation: dup-rise .45s ease-out both }
+.dup-banner { animation: dup-slide-down .4s ease-out both }
+@media (prefers-reduced-motion: reduce) {
+  .dup-backdrop, .dup-card, .dup-ring, .dup-icon, .dup-sheen::after, .dup-rise, .dup-banner { animation: none !important }
 }
 `;
 
-const UOM_OPTIONS: MaterialUnit[] = ['PCS', 'EA', 'SET', 'BOX', 'METER', 'LINK', 'CAN', 'SHEET'];
-
+// Samakan huruf besar-kecil dan spasi berlebih supaya perbedaan sepele tidak dianggap tidak sesuai.
 function normalizeText(value: string | undefined | null): string {
   return (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -133,7 +133,6 @@ export function MaterialFormModal({
   editingMaterial,
   materials = [],
   onClose,
-  onSwitchToEdit,
   onCreate,
   onUpdate,
 }: MaterialFormModalProps) {
@@ -142,15 +141,9 @@ export function MaterialFormModal({
   const [description, setDescription] = useState('');
   const [addedQty, setAddedQty] = useState<number>(1);
   const [entryDate, setEntryDate] = useState<string>(() => getTodayDateString());
-  const [uom, setUom] = useState<MaterialUnit>('PCS');
+  const [uom, setUom] = useState<MaterialUnit>('pcs');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [duplicatePopup, setDuplicatePopup] = useState<{
-    existingMaterial: Material;
-    enteredName: string;
-    enteredDescription: string;
-  } | null>(null);
-  const [dismissedDuplicateQcode, setDismissedDuplicateQcode] = useState<string | null>(null);
   const [mismatchPopup, setMismatchPopup] = useState<{
     qcode: string;
     existingName: string;
@@ -161,72 +154,101 @@ export function MaterialFormModal({
     descriptionDiffers: boolean;
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const isEdit = Boolean(editingMaterial);
+  // Material yang ternyata sudah terdaftar -> form otomatis dialihkan ke mode edit material itu.
+  const [switchedMaterial, setSwitchedMaterial] = useState<Material | null>(null);
+  const [dupPopup, setDupPopup] = useState<Material | null>(null);
+  const dismissedDupRef = useRef('');
+  const pendingQtyRef = useRef<number | null>(null);
+  const qcodeInputRef = useRef<HTMLInputElement>(null);
+  const activeMaterial = editingMaterial ?? switchedMaterial;
 
   useEffect(() => {
     if (isOpen) {
-      if (editingMaterial) {
-        setQcode(editingMaterial.qcode);
-        setName(editingMaterial.name);
-        setDescription((editingMaterial as any).description ?? '');
-        setAddedQty(0);
+      if (activeMaterial) {
+        setQcode(activeMaterial.qcode);
+        setName(activeMaterial.name);
+        setDescription((activeMaterial as any).description ?? '');
+        setAddedQty(pendingQtyRef.current ?? 0);
+        pendingQtyRef.current = null;
         setEntryDate(
-          (editingMaterial as any).entryDate?.slice(0, 10) ||
-            editingMaterial.createdAt?.slice(0, 10) ||
+          (activeMaterial as any).entryDate?.slice(0, 10) ||
+            activeMaterial.createdAt?.slice(0, 10) ||
             getTodayDateString()
         );
-        setUom(editingMaterial.unit);
+        setUom(activeMaterial.unit);
       } else {
         setQcode('');
         setName('');
         setDescription('');
         setAddedQty(1);
         setEntryDate(getTodayDateString());
-        setUom('PCS');
+        setUom('pcs');
       }
       setErrorMsg('');
-      setDuplicatePopup(null);
-      setDismissedDuplicateQcode(null);
       setMismatchPopup(null);
       setConfirmOpen(false);
+      setDupPopup(null);
     }
-  }, [isOpen, editingMaterial]);
+  }, [isOpen, activeMaterial]);
 
+  // Reset saat modal ditutup.
   useEffect(() => {
-    if (!isOpen || isEdit) {
-      setDuplicatePopup(null);
+    if (!isOpen) {
+      setSwitchedMaterial(null);
+      setDupPopup(null);
+      dismissedDupRef.current = '';
+      pendingQtyRef.current = null;
+    }
+  }, [isOpen]);
+
+  // Deteksi QCODE yang sudah terdaftar (hanya saat input material baru).
+  const typedQcode = qcode.trim().toUpperCase();
+  const duplicateMaterial = useMemo(() => {
+    if (activeMaterial || !typedQcode) return null;
+    return materials.find((m) => m.qcode.trim().toUpperCase() === typedQcode) ?? null;
+  }, [materials, typedQcode, activeMaterial]);
+
+  // Munculkan pop up sebentar setelah pengguna berhenti mengetik / menempel QCODE.
+  useEffect(() => {
+    if (dismissedDupRef.current && dismissedDupRef.current !== typedQcode) {
+      dismissedDupRef.current = '';
+    }
+    if (!isOpen || !duplicateMaterial) {
+      setDupPopup(null);
       return;
     }
+    if (dismissedDupRef.current === typedQcode) return;
+    const timer = window.setTimeout(() => setDupPopup(duplicateMaterial), 500);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, duplicateMaterial, typedQcode]);
 
-    const normalizedQcode = qcode.trim().toUpperCase();
-    if (!normalizedQcode) {
-      setDuplicatePopup(null);
-      return;
-    }
+  // Tombol Esc menutup pop up.
+  useEffect(() => {
+    if (!dupPopup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        dismissedDupRef.current = typedQcode;
+        setDupPopup(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dupPopup, typedQcode]);
 
-    const found = materials.find(
-      (m) => m.qcode.trim().toUpperCase() === normalizedQcode
-    );
-
-    if (!found) {
-      setDuplicatePopup(null);
-      return;
-    }
-
-    if (dismissedDuplicateQcode === normalizedQcode) {
-      return;
-    }
-
-    setDuplicatePopup((prev) => ({
-      existingMaterial: found,
-      enteredName: prev?.enteredName ?? name.trim(),
-      enteredDescription: prev?.enteredDescription ?? description.trim(),
-    }));
-  }, [isOpen, isEdit, qcode, materials, dismissedDuplicateQcode, name, description]);
+  // Setelah beralih ke mode edit otomatis, langsung arahkan kursor ke "Tambah Stok".
+  useEffect(() => {
+    if (!switchedMaterial) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById('mat-added-qty') as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [switchedMaterial]);
 
   if (!isOpen) return null;
 
+  const isEdit = Boolean(activeMaterial);
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
 
   const isFormValid =
@@ -244,18 +266,23 @@ export function MaterialFormModal({
     });
   };
 
-  const checkExistingQcodeOnBlur = () => {
-    if (isEdit) return;
-    const normalizedQcode = qcode.trim().toUpperCase();
-    if (!normalizedQcode) return;
-    const found = materials.find((m) => m.qcode.trim().toUpperCase() === normalizedQcode);
-    if (found) {
-      setDuplicatePopup({
-        existingMaterial: found,
-        enteredName: name.trim(),
-        enteredDescription: description.trim(),
-      });
-    }
+  const handleEditExisting = () => {
+    if (!dupPopup) return;
+    pendingQtyRef.current = Math.max(0, Number(addedQty) || 0);
+    setSwitchedMaterial(dupPopup);
+    setDupPopup(null);
+  };
+
+  const handleChangeQcode = () => {
+    dismissedDupRef.current = '';
+    setDupPopup(null);
+    setQcode('');
+    window.setTimeout(() => qcodeInputRef.current?.focus(), 60);
+  };
+
+  const handleDismissDup = () => {
+    dismissedDupRef.current = typedQcode;
+    setDupPopup(null);
   };
 
   const executeSave = async () => {
@@ -265,14 +292,14 @@ export function MaterialFormModal({
 
     try {
       setIsSubmitting(true);
-      if (editingMaterial) {
-        await onUpdate(editingMaterial.id, {
+      if (activeMaterial) {
+        await onUpdate(activeMaterial.id, {
           qcode: qcode.trim().toUpperCase(),
           name: name.trim(),
-          category: editingMaterial.category || 'Raw Material',
+          category: activeMaterial.category || 'Raw Material',
           unit: uom,
-          minStock: editingMaterial.minStock ?? 1,
-          location: editingMaterial.location || '-',
+          minStock: activeMaterial.minStock ?? 1,
+          location: activeMaterial.location || '-',
           description: description.trim(),
           entryDate,
           addedStock: addedStockValue,
@@ -311,35 +338,25 @@ export function MaterialFormModal({
     const trimmedDesc = description.trim();
     const trimmedName = name.trim();
 
-    if (!isEdit) {
-      const existingMaterial = materials.find(
-        (m) => m.qcode.trim().toUpperCase() === normalizedQcode
-      );
-
-      if (existingMaterial) {
-        setDuplicatePopup({
-          existingMaterial,
-          enteredName: trimmedName,
-          enteredDescription: trimmedDesc,
-        });
-        return;
-      }
-    }
-
-    const existingOther = materials.find(
+    const existingMaterial = materials.find(
       (m) =>
         m.qcode.trim().toUpperCase() === normalizedQcode &&
-        (!editingMaterial || m.id !== editingMaterial.id)
+        (!activeMaterial || m.id !== activeMaterial.id)
     );
 
-    if (existingOther) {
-      const existingDesc = (existingOther.description || '').trim();
-      const existingName = (existingOther.name || '').trim();
+    if (existingMaterial && !activeMaterial) {
+      setDupPopup(existingMaterial);
+      return;
+    }
+
+    if (existingMaterial) {
+      const existingDesc = (existingMaterial.description || '').trim();
+      const existingName = (existingMaterial.name || '').trim();
       const nameDiffers = normalizeText(existingName) !== normalizeText(trimmedName);
       const descriptionDiffers = normalizeText(existingDesc) !== normalizeText(trimmedDesc);
       if (nameDiffers || descriptionDiffers) {
         setMismatchPopup({
-          qcode: existingOther.qcode,
+          qcode: existingMaterial.qcode,
           existingName: existingName || '(Tidak ada nama sebelumnya)',
           enteredName: trimmedName,
           existingDescription: existingDesc || '(Tidak ada deskripsi sebelumnya)',
@@ -354,27 +371,6 @@ export function MaterialFormModal({
     setConfirmOpen(true);
   };
 
-  const handleTriggerAutoEdit = () => {
-    if (!duplicatePopup) return;
-    const target = duplicatePopup.existingMaterial;
-    const draft = {
-      addedQty: Number(addedQty) > 0 ? Number(addedQty) : 0,
-      description: description.trim() || target.description || '',
-      entryDate,
-    };
-    setDuplicatePopup(null);
-
-    if (onSwitchToEdit) {
-      onSwitchToEdit(target, draft);
-    } else {
-      setQcode(target.qcode);
-      setName(target.name);
-      setDescription(draft.description);
-      setAddedQty(draft.addedQty);
-      setUom(target.unit);
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
@@ -382,8 +378,7 @@ export function MaterialFormModal({
       aria-modal="true"
       aria-labelledby="mat-modal-title"
     >
-      <style>{POPUP_ANIMATION_CSS}</style>
-
+      <style>{DUP_POPUP_CSS}</style>
       <div className="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] shadow-2xl overflow-hidden">
         <div className="sm:hidden pt-2 pb-1 flex justify-center">
           <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-gray-700" />
@@ -403,7 +398,20 @@ export function MaterialFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="scroll-modern flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+          {switchedMaterial && !editingMaterial && (
+            <div
+              role="status"
+              className="dup-banner flex items-start gap-2.5 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
+            >
+              <Pencil className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+              <p className="text-xs leading-relaxed">
+                <span className="font-bold">Mode edit otomatis.</span> QCODE ini sudah terdaftar, jadi
+                datanya sudah dimuat. Isi <span className="font-bold">Tambah Stok</span> lalu simpan.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
@@ -414,14 +422,12 @@ export function MaterialFormModal({
               </label>
               <input
                 id="mat-qcode"
+                ref={qcodeInputRef}
                 type="text"
                 required
                 value={qcode}
-                onBlur={checkExistingQcodeOnBlur}
                 onChange={(e) => {
-                  const nextVal = e.target.value.toUpperCase();
-                  setQcode(nextVal);
-                  setDismissedDuplicateQcode(null);
+                  setQcode(e.target.value.toUpperCase());
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: QC-001"
@@ -460,7 +466,7 @@ export function MaterialFormModal({
             </label>
             <textarea
               id="mat-description"
-              rows={4}
+              rows={2}
               required
               value={description}
               onChange={(e) => {
@@ -468,7 +474,7 @@ export function MaterialFormModal({
                 setErrorMsg('');
               }}
               placeholder="Tuliskan spesifikasi atau deskripsi material..."
-              className="scroll-modern w-full min-h-[112px] px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+              className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
             />
           </div>
 
@@ -479,7 +485,7 @@ export function MaterialFormModal({
                   Stok Saat Ini
                 </label>
                 <div className="h-9 flex items-center justify-center rounded-lg border border-[#CBD5E1] dark:border-[#374151] bg-[#F1F5F9] dark:bg-[#090D16] font-mono text-xs font-bold tabular-nums">
-                  {Number(editingMaterial?.currentStock) || 0} {uom}
+                  {Number(activeMaterial?.currentStock) || 0} {uom}
                 </div>
               </div>
               <div className="min-w-0">
@@ -506,7 +512,7 @@ export function MaterialFormModal({
                   Aktual Stok
                 </label>
                 <div className="h-9 flex items-center justify-center rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 font-mono text-xs font-bold text-green-700 dark:text-green-400 tabular-nums">
-                  {(Number(editingMaterial?.currentStock) || 0) + addedStockValue} {uom}
+                  {(Number(activeMaterial?.currentStock) || 0) + addedStockValue} {uom}
                 </div>
               </div>
             </div>
@@ -616,123 +622,112 @@ export function MaterialFormModal({
         </form>
       </div>
 
-      {duplicatePopup && (
+      {dupPopup && (
         <div
-          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm"
-          role="dialog"
+          className="dup-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          role="alertdialog"
           aria-modal="true"
-          aria-labelledby="qcode-exists-title"
-          onClick={() => {
-            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
-            setDuplicatePopup(null);
-          }}
+          aria-labelledby="dup-title"
+          aria-describedby="dup-desc"
+          onClick={handleDismissDup}
         >
           <div
-            className="animate-duplicate-popup w-full max-w-md rounded-3xl bg-white dark:bg-[#0F172A] border border-amber-300/90 dark:border-amber-500/40 shadow-[0_24px_60px_-15px_rgba(245,158,11,0.28)] overflow-hidden"
+            className="dup-card relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-500/40 shadow-[0_24px_80px_-12px_rgba(245,158,11,0.4)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative px-5 pt-5 pb-4 bg-gradient-to-br from-amber-50 via-orange-50/70 to-transparent dark:from-amber-950/40 dark:via-orange-950/20 dark:to-transparent border-b border-amber-200/70 dark:border-amber-800/40">
-              <div className="flex items-start gap-3.5">
-                <div className="relative shrink-0 mt-0.5">
-                  <span className="animate-radar-ping absolute inset-0 rounded-2xl bg-amber-400/40 dark:bg-amber-500/30" />
-                  <div className="relative w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 flex items-center justify-center font-display text-lg font-extrabold">
-                    !
-                  </div>
-                </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-80 rounded-full bg-amber-400/25 blur-3xl"
+            />
 
-                <div className="min-w-0 flex-1">
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-200/80 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
-                    Perhatian · QCODE Terdaftar
+            <div className="relative px-6 pt-8 pb-6">
+              <div className="flex flex-col items-center text-center">
+                <div className="relative w-16 h-16 flex items-center justify-center">
+                  <span aria-hidden="true" className="dup-ring absolute inset-0 rounded-2xl bg-amber-400/50" />
+                  <span aria-hidden="true" className="dup-ring dup-ring-2 absolute inset-0 rounded-2xl bg-amber-400/50" />
+                  <span className="dup-icon relative w-16 h-16 rounded-2xl flex items-center justify-center bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-lg shadow-amber-500/30">
+                    <TriangleAlert className="w-8 h-8" aria-hidden="true" />
                   </span>
-                  <h3
-                    id="qcode-exists-title"
-                    className="mt-1 font-display text-base font-extrabold text-slate-900 dark:text-white leading-snug"
-                  >
-                    Material Sudah Ada di Database
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Kode{' '}
-                    <span className="font-mono font-bold text-amber-800 dark:text-amber-300">
-                      {duplicatePopup.existingMaterial.qcode}
-                    </span>{' '}
-                    sudah terdaftar. Klik tombol edit di bawah untuk langsung mengubah atau menambah stok material ini tanpa perlu mencari ulang.
-                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
-            setDuplicatePopup(null);
-          }}
-                  aria-label="Tutup peringatan"
-                  className="w-8 h-8 -mr-1 -mt-1 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-800 transition cursor-pointer"
+                <h3
+                  id="dup-title"
+                  className="dup-rise mt-4 font-display text-lg font-extrabold text-[#0F172A] dark:text-[#F9FAFB]"
+                  style={{ animationDelay: '120ms' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  Perhatian! Material Sudah Terdaftar
+                </h3>
+                <p
+                  id="dup-desc"
+                  className="dup-rise mt-1.5 text-sm leading-relaxed text-[#475569] dark:text-[#9CA3AF]"
+                  style={{ animationDelay: '180ms' }}
+                >
+                  QCODE <span className="font-mono font-bold text-amber-700 dark:text-amber-400">{dupPopup.qcode}</span>{' '}
+                  sudah ada di gudang, jadi tidak perlu dibuat baru. Cukup edit material ini untuk menambah stoknya.
+                </p>
               </div>
-            </div>
 
-            <div className="p-5 space-y-3.5">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#090D16] p-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">QCODE</span>
-                  <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white">
-                    {duplicatePopup.existingMaterial.qcode}
+              <div
+                className="dup-rise mt-5 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 p-4"
+                style={{ animationDelay: '240ms' }}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                    <Package className="w-5 h-5" aria-hidden="true" />
                   </span>
-                </div>
-
-                <div className="flex items-start justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">
-                    Nama Tersimpan
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white text-right break-words">
-                    {duplicatePopup.existingMaterial.name}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">
-                    Stok Saat Ini
-                  </span>
-                  <span className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                    {Number(duplicatePopup.existingMaterial.currentStock) || 0}{' '}
-                    {duplicatePopup.existingMaterial.unit}
-                  </span>
-                </div>
-
-                {duplicatePopup.existingMaterial.description && (
-                  <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1">
-                    <span className="block text-slate-500 dark:text-slate-400 font-medium">
-                      Deskripsi Tersimpan
-                    </span>
-                    <p className="scroll-modern max-h-24 overflow-y-auto pr-1 text-slate-700 dark:text-slate-300 whitespace-pre-line break-words">
-                      {duplicatePopup.existingMaterial.description}
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="text-sm font-bold leading-snug text-[#0F172A] dark:text-[#F9FAFB] break-words">
+                      {dupPopup.name}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#9CA3AF] line-clamp-2 break-words">
+                      {dupPopup.description?.trim() || '(Tidak ada deskripsi)'}
                     </p>
                   </div>
-                )}
+                  <div className="shrink-0 text-right">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#475569] dark:text-[#9CA3AF]">
+                      Stok saat ini
+                    </p>
+                    <p className="font-mono text-sm font-extrabold tabular-nums text-[#0F172A] dark:text-[#F9FAFB]">
+                      {formatNumber(Number(dupPopup.currentStock) || 0)}{' '}
+                      <span className="text-xs font-bold">{dupPopup.unit}</span>
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-            setDismissedDuplicateQcode(qcode.trim().toUpperCase());
-            setDuplicatePopup(null);
-          }}
-                  className="min-h-[42px] px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Ubah QCODE
-                </button>
+              <ol
+                className="dup-rise mt-4 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug text-[#475569] dark:text-[#9CA3AF]"
+                style={{ animationDelay: '300ms' }}
+              >
+                {['Klik Edit Material Ini', 'Form edit terbuka otomatis', 'Isi Tambah Stok lalu simpan'].map(
+                  (label, i) => (
+                    <li key={label} className="flex flex-col items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-amber-500 text-amber-950">
+                        {i + 1}
+                      </span>
+                      {label}
+                    </li>
+                  )
+                )}
+              </ol>
 
+              <div className="dup-rise mt-6 space-y-2" style={{ animationDelay: '360ms' }}>
                 <button
                   type="button"
-                  onClick={handleTriggerAutoEdit}
-                  className="flex-1 min-h-[42px] px-4 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 shadow-md shadow-amber-500/20 inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                  onClick={handleEditExisting}
+                  autoFocus
+                  className="dup-sheen w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl text-sm font-extrabold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-amber-950 shadow-lg shadow-amber-500/30 transition-transform active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/50 cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Edit Material Ini</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleChangeQcode}
+                  className="w-full min-h-[42px] px-4 rounded-2xl text-xs font-bold text-[#334155] dark:text-[#D1D5DB] hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Bukan ini, ganti QCODE
                 </button>
               </div>
             </div>
@@ -749,7 +744,7 @@ export function MaterialFormModal({
           onClick={() => setMismatchPopup(null)}
         >
           <div
-            className="scroll-modern w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-red-300 dark:border-red-800 p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-1">
@@ -860,7 +855,7 @@ export function MaterialFormModal({
               </div>
               <div className="px-3.5 py-2 space-y-0.5">
                 <dt className="text-[#475569] dark:text-[#9CA3AF]">Deskripsi</dt>
-                <dd className="scroll-modern max-h-28 overflow-y-auto pr-1 text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
+                <dd className="text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
               </div>
               <div className="px-3.5 py-2 flex justify-between gap-3">
                 <dt className="text-[#475569] dark:text-[#9CA3AF]">Jumlah</dt>
