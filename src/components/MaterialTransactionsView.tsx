@@ -958,40 +958,44 @@ export function MaterialTransactionsView({
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#374151]">
                 {visibleLogs.map((log) => (
                   <tr key={log.id} className="align-middle text-center hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
-                    <td className="px-3 py-2.5 min-w-[200px]">
-                      <p className="font-mono text-[12px] font-bold tracking-wide text-slate-900 dark:text-slate-100">
-                        {log.materialqcode || '-'}
-                      </p>
-                      <p className="mt-0.5 text-[13px] font-normal leading-snug text-slate-700 dark:text-slate-300">
-                        {log.materialName || '-'}
-                      </p>
+                    <td className="px-3 py-2.5">
+                      <div className="mx-auto w-48 text-left">
+                        <p className="font-mono text-[12px] font-bold tracking-wide text-slate-900 dark:text-slate-100">
+                          {log.materialqcode || '-'}
+                        </p>
+                        <p className="mt-0.5 text-[13px] font-normal leading-snug text-slate-700 dark:text-slate-300 break-words">
+                          {log.materialName || '-'}
+                        </p>
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-slate-800 dark:text-slate-200">
                       {fmt(log.stockBefore)} <span className="text-slate-400">{log.materialUnit}</span>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
-                      <p className={`text-[13px] font-bold ${cfg.qtyText}`}>
-                        {cfg.sign}
-                        {fmt(log.quantity)} {log.materialUnit}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {cfg.dateLabel}:{' '}
-                        <span className="font-semibold text-slate-700 dark:text-slate-200">
-                          {formatDate(getLogDate(log))}
-                        </span>
-                      </p>
+                      <div className="mx-auto w-40 text-left">
+                        <p className={`text-[13px] font-bold ${cfg.qtyText}`}>
+                          {cfg.sign}
+                          {fmt(log.quantity)} {log.materialUnit}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {cfg.dateLabel}:{' '}
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                            {formatDate(getLogDate(log))}
+                          </span>
+                        </p>
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap tabular-nums font-bold text-slate-900 dark:text-white">
                       {fmt(log.stockAfter)} <span className="font-normal text-slate-400">{log.materialUnit}</span>
                     </td>
-                    <td className="px-3 py-2.5 max-w-[280px]">
+                    <td className="px-3 py-2.5">
                       {type === 'MASUK' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/60">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           Berhasil ditambahkan
                         </span>
                       ) : (
-                        renderDetail(log)
+                        <div className="mx-auto w-60 text-left break-words">{renderDetail(log)}</div>
                       )}
                     </td>
                     {canEdit && <td className="px-3 py-2.5">{renderActions(log, 'center')}</td>}
