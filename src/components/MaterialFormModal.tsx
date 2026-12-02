@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Copy, Package, Pencil, TriangleAlert, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Package, Pencil, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import type {
   CreateMaterialInput,
   Material,
@@ -157,7 +157,6 @@ export function MaterialFormModal({
   // Material yang ternyata sudah terdaftar -> form otomatis dialihkan ke mode edit material itu.
   const [switchedMaterial, setSwitchedMaterial] = useState<Material | null>(null);
   const [dupPopup, setDupPopup] = useState<Material | null>(null);
-  const dismissedDupRef = useRef('');
   const pendingQtyRef = useRef<number | null>(null);
   const qcodeInputRef = useRef<HTMLInputElement>(null);
   const activeMaterial = editingMaterial ?? switchedMaterial;
@@ -196,7 +195,6 @@ export function MaterialFormModal({
     if (!isOpen) {
       setSwitchedMaterial(null);
       setDupPopup(null);
-      dismissedDupRef.current = '';
       pendingQtyRef.current = null;
     }
   }, [isOpen]);
@@ -208,32 +206,36 @@ export function MaterialFormModal({
     return materials.find((m) => m.qcode.trim().toUpperCase() === typedQcode) ?? null;
   }, [materials, typedQcode, activeMaterial]);
 
-  // Munculkan pop up sebentar setelah pengguna berhenti mengetik / menempel QCODE.
+  // Selama QCODE sama dengan material yang sudah terdaftar, pop up selalu muncul lagi
+  // (jeda singkat agar tidak mengganggu saat masih mengetik) dan form tetap terkunci.
   useEffect(() => {
-    if (dismissedDupRef.current && dismissedDupRef.current !== typedQcode) {
-      dismissedDupRef.current = '';
-    }
     if (!isOpen || !duplicateMaterial) {
       setDupPopup(null);
       return;
     }
-    if (dismissedDupRef.current === typedQcode) return;
-    const timer = window.setTimeout(() => setDupPopup(duplicateMaterial), 500);
+    const timer = window.setTimeout(() => setDupPopup(duplicateMaterial), 400);
     return () => window.clearTimeout(timer);
-  }, [isOpen, duplicateMaterial, typedQcode]);
+  }, [isOpen, duplicateMaterial]);
 
-  // Tombol Esc menutup pop up.
+  // Tombol Esc sama dengan tombol X: tutup pop up dan kosongkan form.
   useEffect(() => {
     if (!dupPopup) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        dismissedDupRef.current = typedQcode;
         setDupPopup(null);
+        setQcode('');
+        setName('');
+        setDescription('');
+        setAddedQty(1);
+        setEntryDate(getTodayDateString());
+        setUom('pcs');
+        setErrorMsg('');
+        window.setTimeout(() => qcodeInputRef.current?.focus(), 60);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dupPopup, typedQcode]);
+  }, [dupPopup]);
 
   // Setelah beralih ke mode edit otomatis, langsung arahkan kursor ke "Tambah Stok".
   useEffect(() => {
@@ -249,6 +251,7 @@ export function MaterialFormModal({
   if (!isOpen) return null;
 
   const isEdit = Boolean(activeMaterial);
+  const isLocked = Boolean(duplicateMaterial);
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
 
   const isFormValid =
@@ -257,6 +260,7 @@ export function MaterialFormModal({
     description.trim().length > 0 &&
     entryDate.trim().length > 0 &&
     Boolean(uom) &&
+    !isLocked &&
     (isEdit ? addedStockValue >= 0 : Number(addedQty) >= 1);
 
   const adjustAddedQty = (delta: number) => {
@@ -273,16 +277,17 @@ export function MaterialFormModal({
     setDupPopup(null);
   };
 
-  const handleChangeQcode = () => {
-    dismissedDupRef.current = '';
+  // Tombol X / Esc pada pop up: tutup pop up dan kosongkan seluruh form.
+  const handleResetForm = () => {
     setDupPopup(null);
     setQcode('');
+    setName('');
+    setDescription('');
+    setAddedQty(1);
+    setEntryDate(getTodayDateString());
+    setUom('pcs');
+    setErrorMsg('');
     window.setTimeout(() => qcodeInputRef.current?.focus(), 60);
-  };
-
-  const handleDismissDup = () => {
-    dismissedDupRef.current = typedQcode;
-    setDupPopup(null);
   };
 
   const executeSave = async () => {
@@ -399,6 +404,12 @@ export function MaterialFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+          {isLocked && !dupPopup && (
+            <div role="status" className="dup-banner flex items-center gap-2 p-2.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
+              <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+              Form terkunci: QCODE ini sudah terdaftar.
+            </div>
+          )}
           {switchedMaterial && !editingMaterial && (
             <div
               role="status"
@@ -431,7 +442,7 @@ export function MaterialFormModal({
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: QC-001"
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -445,6 +456,7 @@ export function MaterialFormModal({
               <input
                 id="mat-name"
                 type="text"
+                disabled={isLocked}
                 required
                 value={name}
                 onChange={(e) => {
@@ -452,7 +464,7 @@ export function MaterialFormModal({
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: Kabel NYM 3x2.5mm"
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
           </div>
@@ -467,6 +479,7 @@ export function MaterialFormModal({
             <textarea
               id="mat-description"
               rows={2}
+              disabled={isLocked}
               required
               value={description}
               onChange={(e) => {
@@ -474,7 +487,7 @@ export function MaterialFormModal({
                 setErrorMsg('');
               }}
               placeholder="Tuliskan spesifikasi atau deskripsi material..."
-              className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+              className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
 
@@ -502,7 +515,7 @@ export function MaterialFormModal({
                     required
                     value={addedQty}
                     onChange={(e) => setAddedQty(Math.max(0, Number(e.target.value) || 0))}
-                    className="min-w-0 w-full h-9 px-1 rounded-lg border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#090D16] text-center font-mono text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                    className="min-w-0 w-full h-9 px-1 rounded-lg border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#090D16] text-center font-mono text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                   <button type="button" onClick={() => adjustAddedQty(1)} aria-label="Tambah stok" className="w-7 h-9 rounded-lg border border-[#CBD5E1] dark:border-[#374151] text-xs font-bold cursor-pointer">+</button>
                 </div>
@@ -522,15 +535,16 @@ export function MaterialFormModal({
                 <label htmlFor="mat-added-qty" className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
                   Jumlah Material *
                 </label>
-                <button type="button" onClick={() => setAddedQty(1)} className="text-[11px] font-semibold text-[#15803D] dark:text-[#4ADE80] hover:underline cursor-pointer">
+                <button type="button" onClick={() => setAddedQty(1)} disabled={isLocked} className="text-[11px] font-semibold text-[#15803D] dark:text-[#4ADE80] hover:underline cursor-pointer">
                   Reset ke 1
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => adjustAddedQty(-1)} aria-label="Kurangi 1" className="w-9 h-9 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm font-bold cursor-pointer">-</button>
+                <button type="button" onClick={() => adjustAddedQty(-1)} disabled={isLocked} aria-label="Kurangi 1" className="w-9 h-9 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm font-bold cursor-pointer">-</button>
                 <input
                   id="mat-added-qty"
                   type="number"
+                  disabled={isLocked}
                   min={1}
                   step="any"
                   required
@@ -539,9 +553,9 @@ export function MaterialFormModal({
                     const val = Number(e.target.value);
                     setAddedQty(Number.isFinite(val) ? Math.max(1, val) : 1);
                   }}
-                  className="flex-1 h-9 px-3 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#090D16] text-center font-mono text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                  className="flex-1 h-9 px-3 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#090D16] text-center font-mono text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
                 />
-                <button type="button" onClick={() => adjustAddedQty(1)} aria-label="Tambah 1" className="w-9 h-9 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm font-bold cursor-pointer">+</button>
+                <button type="button" onClick={() => adjustAddedQty(1)} disabled={isLocked} aria-label="Tambah 1" className="w-9 h-9 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm font-bold cursor-pointer">+</button>
               </div>
             </div>
           )}
@@ -557,10 +571,11 @@ export function MaterialFormModal({
               <input
                 id="mat-entry-date"
                 type="date"
+                disabled={isLocked}
                 required
                 value={entryDate}
                 onChange={(e) => setEntryDate(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -573,10 +588,11 @@ export function MaterialFormModal({
               </label>
               <select
                 id="mat-uom"
+                disabled={isLocked}
                 required
                 value={uom}
                 onChange={(e) => setUom(e.target.value as MaterialUnit)}
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {UOM_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -629,16 +645,24 @@ export function MaterialFormModal({
           aria-modal="true"
           aria-labelledby="dup-title"
           aria-describedby="dup-desc"
-          onClick={handleDismissDup}
         >
           <div
             className="dup-card relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-500/40 shadow-[0_24px_80px_-12px_rgba(245,158,11,0.4)]"
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-80 rounded-full bg-amber-400/25 blur-3xl"
             />
+
+            <button
+              type="button"
+              onClick={handleResetForm}
+              aria-label="Tutup dan kosongkan form"
+              title="Tutup dan kosongkan form"
+              className="absolute top-3 right-3 z-10 w-9 h-9 flex items-center justify-center rounded-xl text-[#334155] dark:text-[#D1D5DB] hover:bg-amber-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/40 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
 
             <div className="relative px-6 pt-8 pb-6">
               <div className="flex flex-col items-center text-center">
@@ -724,10 +748,13 @@ export function MaterialFormModal({
                 </button>
                 <button
                   type="button"
-                  onClick={handleChangeQcode}
-                  className="w-full min-h-[42px] px-4 rounded-2xl text-xs font-bold text-[#334155] dark:text-[#D1D5DB] hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                  onClick={handleResetForm}
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-2xl text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB] bg-white dark:bg-[#1F2937] border border-[#CBD5E1] dark:border-[#4B5563] shadow-md shadow-slate-900/10 dark:shadow-black/40 hover:-translate-y-0.5 hover:shadow-lg hover:border-amber-400 active:translate-y-0 active:shadow-sm transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/40 cursor-pointer"
                 >
-                  Bukan ini, ganti QCODE
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="underline decoration-2 underline-offset-4 decoration-amber-500">
+                    Bukan ini, ganti QCODE
+                  </span>
                 </button>
               </div>
             </div>
