@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight,
+  Check,
   Download,
   FileSpreadsheet,
   Info,
@@ -691,11 +692,11 @@ export function MaterialTransactionsView({
 
   const visibleLogs = filtered.slice(0, visibleCount);
 
-  const renderActions = (log: StockLog) => {
+  const renderActions = (log: StockLog, align: 'center' | 'end' = 'end') => {
     const missing = !materialsById.has(log.materialId);
     const hint = missing ? 'Material sudah dihapus' : undefined;
     return (
-      <div className="flex items-center justify-end gap-1">
+      <div className={`flex items-center gap-1 ${align === 'center' ? 'justify-center' : 'justify-end'}`}>
         <button
           type="button"
           onClick={() => openEdit(log)}
@@ -943,32 +944,32 @@ export function MaterialTransactionsView({
           <div className="scroll-modern hidden md:block rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
+                <tr className="text-center text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
                   <th className="px-3 py-2 font-semibold">QCODE / Nama Material</th>
-                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Stok Terakhir</th>
-                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok Terakhir</th>
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap">
                     {type === 'MASUK' ? 'Stok Masuk' : 'Stok Keluar'}
                   </th>
-                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Stok Saat Ini</th>
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Stok Saat Ini</th>
                   <th className="px-3 py-2 font-semibold">Keterangan</th>
-                  {canEdit && <th className="px-3 py-2 font-semibold text-right">Aksi</th>}
+                  {canEdit && <th className="px-3 py-2 font-semibold">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#374151]">
                 {visibleLogs.map((log) => (
-                  <tr key={log.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
-                    <td className="px-3 py-2 min-w-[200px]">
-                      <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                  <tr key={log.id} className="align-middle text-center hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
+                    <td className="px-3 py-2.5 min-w-[200px]">
+                      <p className="font-mono text-[12px] font-bold tracking-wide text-slate-900 dark:text-slate-100">
                         {log.materialqcode || '-'}
                       </p>
-                      <p className="mt-0.5 text-[13px] font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                      <p className="mt-0.5 text-[13px] font-normal leading-snug text-slate-700 dark:text-slate-300">
                         {log.materialName || '-'}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-slate-800 dark:text-slate-200">
                       {fmt(log.stockBefore)} <span className="text-slate-400">{log.materialUnit}</span>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
                       <p className={`text-[13px] font-bold ${cfg.qtyText}`}>
                         {cfg.sign}
                         {fmt(log.quantity)} {log.materialUnit}
@@ -980,11 +981,20 @@ export function MaterialTransactionsView({
                         </span>
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold text-slate-900 dark:text-white">
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums font-bold text-slate-900 dark:text-white">
                       {fmt(log.stockAfter)} <span className="font-normal text-slate-400">{log.materialUnit}</span>
                     </td>
-                    <td className="px-3 py-2 max-w-[280px]">{renderDetail(log)}</td>
-                    {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
+                    <td className="px-3 py-2.5 max-w-[280px]">
+                      {type === 'MASUK' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/60">
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          Berhasil ditambahkan
+                        </span>
+                      ) : (
+                        renderDetail(log)
+                      )}
+                    </td>
+                    {canEdit && <td className="px-3 py-2.5">{renderActions(log, 'center')}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -998,10 +1008,10 @@ export function MaterialTransactionsView({
                 className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-3 space-y-2"
               >
                 <div>
-                  <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                  <p className="font-mono text-[12px] font-bold tracking-wide text-slate-900 dark:text-white">
                     {log.materialqcode || '-'}
                   </p>
-                  <p className="text-sm font-semibold leading-snug text-slate-900 dark:text-white">
+                  <p className="text-sm font-normal leading-snug text-slate-700 dark:text-slate-300">
                     {log.materialName || '-'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">

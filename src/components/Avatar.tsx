@@ -1,3 +1,4 @@
+import { Avatar } from './Avatar';
 import { useState } from 'react';
 import type { UserProfile } from '../types/warehouse';
 
@@ -9,7 +10,7 @@ interface AvatarProps {
 export function Avatar({ profile, className = 'w-9 h-9' }: AvatarProps) {
   const [gagal, setGagal] = useState(false);
 
-  const nama = profile?.fullName || profile?.username || 'U';
+  const nama = profile?.fullName || profile?.username || '<Avatar profile={profile} />';
   const inisial = nama.charAt(0).toUpperCase();
 
   if (profile?.avatarUrl && !gagal) {
