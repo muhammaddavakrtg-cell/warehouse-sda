@@ -35,6 +35,7 @@ import {
   type UserProfile,
 } from './types/warehouse';
 import { getStockStatus } from './utils/warehouse';
+import './scrollbar.css';
 
 function mapMaterialRow(row: any): Material {
   return {
