@@ -397,11 +397,11 @@ export function MaterialsView({
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
-                    <th className="py-3 px-3 text-left">Qcode &amp; Nama Material</th>
-                    <th className="py-3 px-3 text-left">Deskripsi Material</th>
-                    <th className="py-3 px-3 text-center">UoM</th>
+                    <th className="py-3 px-3 text-center">Qcode &amp; Nama Material</th>
+                    <th className="py-3 px-3 text-center">Deskripsi Material</th>
                     <th className="py-3 px-3 text-center">Stok Minimum</th>
                     <th className="py-3 px-3 text-center">Stok Saat Ini</th>
+                    <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center">Status</th>
                     {!readOnly && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
