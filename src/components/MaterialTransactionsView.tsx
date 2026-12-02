@@ -91,13 +91,6 @@ const formatDate = (value: string) => {
   });
 };
 
-const formatTime = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-};
-
 const fmt = (n: number) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 3 });
 
 const withExitDate = (notes: string, date: string) =>
@@ -951,8 +944,12 @@ export function MaterialTransactionsView({
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] border-b border-[#E2E8F0] dark:border-[#374151] bg-slate-50/70 dark:bg-slate-800/40">
-                  <th className="px-3 py-2 font-semibold whitespace-nowrap">Tanggal</th>
-                  <th className="px-3 py-2 font-semibold">Material</th>
+                  <th className="px-3 py-2 font-semibold">QCODE / Nama Material</th>
+                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Stok Terakhir</th>
+                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">
+                    {type === 'MASUK' ? 'Stok Masuk' : 'Stok Keluar'}
+                  </th>
+                  <th className="px-3 py-2 font-semibold text-right whitespace-nowrap">Stok Saat Ini</th>
                   <th className="px-3 py-2 font-semibold">Keterangan</th>
                   {canEdit && <th className="px-3 py-2 font-semibold text-right">Aksi</th>}
                 </tr>
@@ -960,16 +957,31 @@ export function MaterialTransactionsView({
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#374151]">
                 {visibleLogs.map((log) => (
                   <tr key={log.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">
-                        {formatDate(getLogDate(log))}
+                    <td className="px-3 py-2 min-w-[200px]">
+                      <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                        {log.materialqcode || '-'}
                       </p>
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                        {formatTime(log.createdAt)}
+                      <p className="mt-0.5 text-[13px] font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                        {log.materialName || '-'}
                       </p>
                     </td>
-                    <td className="px-3 py-2 min-w-[240px]">
-                      {renderMaterialSummaryLines(log)}
+                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-800 dark:text-slate-200">
+                      {fmt(log.stockBefore)} <span className="text-slate-400">{log.materialUnit}</span>
+                    </td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                      <p className={`text-[13px] font-bold ${cfg.qtyText}`}>
+                        {cfg.sign}
+                        {fmt(log.quantity)} {log.materialUnit}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {cfg.dateLabel}:{' '}
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          {formatDate(getLogDate(log))}
+                        </span>
+                      </p>
+                    </td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold text-slate-900 dark:text-white">
+                      {fmt(log.stockAfter)} <span className="font-normal text-slate-400">{log.materialUnit}</span>
                     </td>
                     <td className="px-3 py-2 max-w-[280px]">{renderDetail(log)}</td>
                     {canEdit && <td className="px-3 py-2">{renderActions(log)}</td>}
@@ -985,11 +997,19 @@ export function MaterialTransactionsView({
                 key={log.id}
                 className="rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] p-3 space-y-2"
               >
-                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    {formatDate(getLogDate(log))}
-                  </span>
-                  <span>{formatTime(log.createdAt)}</span>
+                <div>
+                  <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                    {log.materialqcode || '-'}
+                  </p>
+                  <p className="text-sm font-semibold leading-snug text-slate-900 dark:text-white">
+                    {log.materialName || '-'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {cfg.dateLabel}:{' '}
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {formatDate(getLogDate(log))}
+                    </span>
+                  </p>
                 </div>
                 {renderMaterialSummaryLines(log)}
                 {renderDetail(log)}
