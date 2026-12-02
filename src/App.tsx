@@ -19,6 +19,7 @@ import { PageInfoModal } from './components/PageInfoModal';
 import { UserManagementPanel } from './components/UserManagementPanel';
 import { ToastContainer } from './components/ToastContainer';
 import { TransactionModal } from './components/TransactionModal';
+import { TransactionTypeChooser } from './components/TransactionTypeChooser';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   getAccessRoleLabel,
@@ -140,6 +141,7 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
 
   const [txModalOpen, setTxModalOpen] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
   const [txInitialType, setTxInitialType] = useState<TransactionType>('MASUK');
   const [txInitialMaterialId, setTxInitialMaterialId] = useState<string | undefined>(undefined);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -1115,6 +1117,9 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenTransaction={(type) => handleOpenTransaction(type)}
+        onChooseTransaction={() =>
+          isStaffLevel && canEdit ? setChooserOpen(true) : handleOpenTransaction('MASUK')
+        }
         criticalCount={criticalCount}
         canEdit={canEdit}
         canManageUsers={profile?.role === 'admin' || profile?.role === 'staff'}
@@ -1254,6 +1259,15 @@ export default function App() {
           />
         )}
       </AppShell>
+
+      <TransactionTypeChooser
+        isOpen={chooserOpen}
+        onClose={() => setChooserOpen(false)}
+        onChoose={(type) => {
+          setChooserOpen(false);
+          handleOpenTransaction(type);
+        }}
+      />
 
       <TransactionModal
         isOpen={txModalOpen}

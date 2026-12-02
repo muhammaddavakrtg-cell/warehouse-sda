@@ -57,11 +57,14 @@ export function PageInfoModal({ variant, onClose, onGoToMaster }: PageInfoModalP
   useEffect(() => {
     if (!variant) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        onGoToMaster?.();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [variant, onClose]);
+  }, [variant, onClose, onGoToMaster]);
 
   if (!variant) return null;
 
@@ -103,8 +106,12 @@ export function PageInfoModal({ variant, onClose, onGoToMaster }: PageInfoModalP
 
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Tutup informasi"
+            onClick={() => {
+              onClose();
+              onGoToMaster?.();
+            }}
+            aria-label="Tutup dan kembali ke Master Material"
+            title="Tutup dan kembali ke Master Material"
             className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -139,7 +146,7 @@ export function PageInfoModal({ variant, onClose, onGoToMaster }: PageInfoModalP
                 onClose();
                 onGoToMaster();
               }}
-              className="h-9 px-3.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="h-10 px-4 rounded-lg text-sm font-semibold border-2 border-[#1D4ED8] text-[#1D4ED8] bg-white hover:bg-blue-50 dark:border-[#60A5FA] dark:text-[#60A5FA] dark:bg-slate-900 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               Ke Master Material
             </button>
@@ -147,7 +154,7 @@ export function PageInfoModal({ variant, onClose, onGoToMaster }: PageInfoModalP
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-5 rounded-lg text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition cursor-pointer"
+            className="h-10 px-5 rounded-lg text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition cursor-pointer"
           >
             Mengerti
           </button>

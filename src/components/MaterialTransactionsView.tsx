@@ -755,24 +755,20 @@ export function MaterialTransactionsView({
 
   const renderDetail = (log: StockLog) => {
     const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
-    const usageValue = notes || '-';
+    const noteLabel = type === 'MASUK' ? 'Keterangan' : 'Penggunaan';
     return (
       <div className="space-y-0.5 text-xs leading-snug">
-        <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
-          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
-          {usageValue}
-        </p>
         <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">Nama Pengambil: </span>
+          <span className="text-slate-400 dark:text-slate-500">{cfg.partyLabel}: </span>
           {log.party || '-'}
         </p>
         <p className="text-slate-800 dark:text-slate-200">
-          <span className="text-slate-400 dark:text-slate-500">Area: </span>
+          <span className="text-slate-400 dark:text-slate-500">{cfg.picLabel}: </span>
           {log.pic || '-'}
         </p>
         <p className="text-slate-800 dark:text-slate-200 line-clamp-1">
-          <span className="text-slate-400 dark:text-slate-500">Penggunaan: </span>
-          {usageValue}
+          <span className="text-slate-400 dark:text-slate-500">{noteLabel}: </span>
+          {notes || '-'}
         </p>
       </div>
     );
