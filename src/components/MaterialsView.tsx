@@ -389,16 +389,16 @@ export function MaterialsView({
                 <colgroup>
                   <col className="w-56" />
                   <col />
+                  <col className="w-32" />
+                  <col className="w-32" />
                   <col className="w-24" />
-                  <col className="w-32" />
-                  <col className="w-32" />
                   <col className="w-32" />
                   {!readOnly && <col className="w-32" />}
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
-                    <th className="py-3 px-3 text-center">Qcode &amp; Nama Material</th>
-                    <th className="py-3 px-3 text-center">Deskripsi Material</th>
+                    <th className="py-3 px-3 text-left">Qcode &amp; Nama Material</th>
+                    <th className="py-3 px-3 text-left">Deskripsi Material</th>
                     <th className="py-3 px-3 text-center">Stok Minimum</th>
                     <th className="py-3 px-3 text-center">Stok Saat Ini</th>
                     <th className="py-3 px-3 text-center">UoM</th>
@@ -416,14 +416,14 @@ export function MaterialsView({
                           <p className="mt-0.5 font-normal text-ink break-words">{item.name}</p>
                         </td>
                         <td className="py-3 px-3 text-left">{renderDescriptionPreview(item)}</td>
-                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
-                          {item.unit || '-'}
-                        </td>
                         <td className="py-3 px-3 text-center font-mono font-semibold tabular-nums text-ink">
                           {formatNumber(item.minStock)}
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
                           {formatNumber(item.currentStock)}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
+                          {item.unit || '-'}
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex justify-center">

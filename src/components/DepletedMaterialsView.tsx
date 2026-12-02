@@ -99,11 +99,10 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
-                    <th className="py-3 px-3 text-left">QCODE &amp; Nama Material</th>
-                    <th className="py-3 px-3 text-left">Deskripsi Material</th>
-                    <th className="py-3 px-3 text-center">Kategori</th>
-                    <th className="py-3 px-3 text-center">UoM</th>
+                    <th className="py-3 px-3 text-center">QCODE &amp; Nama Material</th>
+                    <th className="py-3 px-3 text-center">Deskripsi Material</th>
                     <th className="py-3 px-3 text-center">Stok Minimum</th>
+                    <th className="py-3 px-3 text-center">Kategori</th>
                     <th className="py-3 px-3 text-center">Diperbarui</th>
                   </tr>
                 </thead>

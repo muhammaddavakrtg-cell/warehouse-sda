@@ -743,29 +743,50 @@ export function MaterialTransactionsView({
         <div className="px-2">
           <span className="block text-[11px] text-ink-soft">Stok Terakhir</span>
           <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
-            {fmt(log.stockBefore)}
+            {fmt(log.stockBefore)}{' '}
+            <span className="font-sans text-[11px] font-normal text-ink-soft">{log.materialUnit}</span>
           </p>
         </div>
         <div className="px-2">
           <span className="block text-[11px] text-ink-soft">{takenLabel}</span>
           <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${cfg.qtyText}`}>
             {cfg.sign}
-            {fmt(log.quantity)}
+            {fmt(log.quantity)}{' '}
+            <span className="font-sans text-[11px] font-normal text-ink-soft">{log.materialUnit}</span>
           </p>
         </div>
         <div className="px-2">
           <span className="block text-[11px] text-ink-soft">Stok Saat Ini</span>
           <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ink">
-            {fmt(log.stockAfter)}
+            {fmt(log.stockAfter)}{' '}
+            <span className="font-sans text-[11px] font-normal text-ink-soft">{log.materialUnit}</span>
           </p>
         </div>
       </div>
     );
   };
 
-  const renderDetail = (log: StockLog) => {
+  const renderDetail = (log: StockLog, mode: 'grid' | 'center' = 'grid') => {
     const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
     const noteLabel = type === 'MASUK' ? 'Keterangan' : 'Penggunaan';
+    if (mode === 'center') {
+      return (
+        <div className="space-y-1 text-xs leading-snug text-center">
+          <p className="text-ink break-words">
+            <span className="text-ink-soft">{cfg.partyLabel}: </span>
+            {log.party || '-'}
+          </p>
+          <p className="text-ink break-words">
+            <span className="text-ink-soft">{cfg.picLabel}: </span>
+            {log.pic || '-'}
+          </p>
+          <p className="text-ink line-clamp-1 break-words">
+            <span className="text-ink-soft">{noteLabel}: </span>
+            {notes || '-'}
+          </p>
+        </div>
+      );
+    }
     return (
       <dl className="grid grid-cols-[7.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs leading-snug">
         <dt className="text-ink-soft">{cfg.partyLabel}:</dt>
@@ -953,59 +974,62 @@ export function MaterialTransactionsView({
         <>
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[880px] table-fixed border-collapse">
+              <table className="w-full min-w-[960px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-56" />
                   <col className="w-28" />
                   <col className="w-44" />
                   <col className="w-28" />
+                  <col className="w-24" />
                   <col />
                   {canEdit && <col className="w-32" />}
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
-                    <th className="py-3 px-3 text-left">QCODE / Nama Material</th>
+                    <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Terakhir</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">
                       {type === 'MASUK' ? 'Stok Masuk' : 'Stok Keluar'}
                     </th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Saat Ini</th>
-                    <th className="py-3 px-3 text-left">Keterangan</th>
+                    <th className="py-3 px-3 text-center">UoM</th>
+                    <th className="py-3 px-3 text-center">Keterangan</th>
                     {canEdit && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line text-sm">
                   {visibleLogs.map((log) => (
                     <tr key={log.id} className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40">
-                      <td className="py-3 px-3 text-left">
+                      <td className="py-3 px-3 text-center">
                         <p className="font-mono text-sm font-bold text-ink">{log.materialqcode || '-'}</p>
                         <p className="mt-0.5 font-normal text-ink break-words">{log.materialName || '-'}</p>
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-semibold tabular-nums text-ink">
-                        {fmt(log.stockBefore)}{' '}
-                        <span className="font-sans text-xs font-normal text-ink-soft">{log.materialUnit}</span>
+                        {fmt(log.stockBefore)}
                       </td>
                       <td className="py-3 px-3 text-center">
                         <p className={`font-mono font-bold tabular-nums whitespace-nowrap ${cfg.qtyText}`}>
                           {cfg.sign}
-                          {fmt(log.quantity)} {log.materialUnit}
+                          {fmt(log.quantity)}
                         </p>
                         <p className="mt-0.5 text-xs font-semibold text-ink-soft">
                           {formatDate(getLogDate(log))}
                         </p>
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-bold tabular-nums text-ink">
-                        {fmt(log.stockAfter)}{' '}
-                        <span className="font-sans text-xs font-normal text-ink-soft">{log.materialUnit}</span>
+                        {fmt(log.stockAfter)}
                       </td>
-                      <td className="py-3 px-3 text-left">
+                      <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
+                        {log.materialUnit || '-'}
+                      </td>
+                      <td className="py-3 px-3 text-center">
                         {type === 'MASUK' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/60">
                             <Check className="w-3 h-3" aria-hidden="true" />
                             Berhasil ditambahkan
                           </span>
                         ) : (
-                          renderDetail(log)
+                          renderDetail(log, 'center')
                         )}
                       </td>
                       {canEdit && <td className="py-3 px-3">{renderActions(log, 'center')}</td>}
