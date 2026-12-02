@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  ArrowDownLeft,
   ArrowUpRight,
   Boxes,
   CalendarDays,
@@ -26,6 +27,8 @@ import { WarehouseAiAssistant } from './WarehouseAiAssistant';
 export type NavTab =
   | 'dashboard'
   | 'materials'
+  | 'incoming'
+  | 'outgoing'
   | 'depleted'
   | 'logbook'
   | 'users'
@@ -60,6 +63,8 @@ interface AppShellProps {
 const NAV_ITEMS: { id: NavTab; label: string; mobileLabel: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Beranda', icon: LayoutDashboard },
   { id: 'materials', label: 'Master Material', mobileLabel: 'Material', icon: Boxes },
+  { id: 'incoming', label: 'Material Masuk', mobileLabel: 'Masuk', icon: ArrowDownLeft },
+  { id: 'outgoing', label: 'Material Keluar', mobileLabel: 'Keluar', icon: ArrowUpRight },
   { id: 'depleted', label: 'Material Habis', mobileLabel: 'Habis', icon: PackageX },
   { id: 'logbook', label: 'Logbook Audit', mobileLabel: 'Logbook', icon: ClipboardList },
   { id: 'users', label: 'Kelola User', mobileLabel: 'User', icon: Users },
@@ -93,33 +98,12 @@ export function AppShell({
   const visibleNavItems = NAV_ITEMS.filter(
     (n) =>
       n.id !== 'depleted' &&
+      n.id !== 'incoming' &&
+      n.id !== 'outgoing' &&
       (isStaffLevel || (n.id !== 'dashboard' && n.id !== 'logbook')) &&
       ((n.id !== 'users' && n.id !== 'activity') || canManageUsers)
   );
   const depletedCount = materials.filter((m) => Number(m.currentStock) <= 0).length;
-  const mobileTabs: {
-    key: string;
-    label: string;
-    icon: typeof LayoutDashboard;
-    active: boolean;
-    badge?: number;
-    badgeTone?: 'warn' | 'out';
-    primary?: boolean;
-    onClick: () => void;
-  }[] = isStaffLevel
-    ? [
-        { key: 'dashboard', label: 'Beranda', icon: LayoutDashboard, active: activeTab === 'dashboard', onClick: () => onTabChange('dashboard') },
-        { key: 'materials', label: 'Material', icon: Boxes, active: activeTab === 'materials', badge: criticalCount, badgeTone: 'warn', onClick: () => onTabChange('materials') },
-        { key: 'record', label: 'Catat', icon: Plus, active: false, primary: true, onClick: () => (onChooseTransaction ? onChooseTransaction() : onOpenTransaction('MASUK')) },
-        { key: 'depleted', label: 'Habis', icon: PackageX, active: activeTab === 'depleted', badge: depletedCount, badgeTone: 'out', onClick: () => onTabChange('depleted') },
-        { key: 'more', label: 'Menu', icon: Menu, active: false, onClick: () => setMobileMenuOpen(true) },
-      ]
-    : [
-        { key: 'materials', label: 'Material', icon: Boxes, active: activeTab === 'materials', onClick: () => onTabChange('materials') },
-        { key: 'depleted', label: 'Habis', icon: PackageX, active: activeTab === 'depleted', badge: depletedCount, badgeTone: 'out', onClick: () => onTabChange('depleted') },
-        { key: 'profile', label: 'Profil', icon: UserRound, active: activeTab === 'profile', onClick: () => onTabChange('profile') },
-        { key: 'more', label: 'Menu', icon: Menu, active: false, onClick: () => setMobileMenuOpen(true) },
-      ];
   const currentTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Dashboard';
   const userInitial = (userName || 'U').charAt(0).toUpperCase();
   const avatarNode = avatarUrl ? (
@@ -177,6 +161,14 @@ export function AppShell({
             sidebarCollapsed ? 'lg:px-4 lg:w-[4.5rem]' : 'lg:px-5 lg:w-64'
           } lg:border-r lg:border-line flex items-center gap-2.5 lg:gap-3 shrink-0 overflow-hidden transition-[width] duration-200`}
         >
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Buka Menu"
+            className="lg:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink-soft hover:bg-surface-2 cursor-pointer shrink-0"
+          >
+            <Menu className="w-5 h-5" aria-hidden="true" />
+          </button>
           <BrandLogo className="w-8 h-8 lg:w-10 lg:h-10" />
 
           <div
@@ -321,23 +313,30 @@ export function AppShell({
                     ))}
                 </button>
 
-                {item.id === 'materials' && isStaffLevel && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenTransaction('KELUAR')}
-                    title={sidebarCollapsed ? 'Material Keluar' : undefined}
-                    aria-label="Material Keluar"
-                    className={`w-full flex items-center gap-3 py-2 rounded-xl text-sm font-semibold text-crit hover:bg-crit-soft transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                      sidebarCollapsed ? 'justify-center px-0' : 'pl-9 pr-3.5'
-                    }`}
-                  >
-                    <ArrowUpRight
-                      className={sidebarCollapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0'}
-                      aria-hidden="true"
-                    />
-                    {!sidebarCollapsed && <span>Material Keluar</span>}
-                  </button>
-                )}
+                {item.id === 'materials' &&
+                  isStaffLevel &&
+                  [
+                    { tab: 'incoming' as NavTab, label: 'Material Masuk', Icon: ArrowDownLeft, on: 'bg-ok-soft text-ok font-bold', off: 'text-ok hover:bg-ok-soft' },
+                    { tab: 'outgoing' as NavTab, label: 'Material Keluar', Icon: ArrowUpRight, on: 'bg-crit-soft text-crit font-bold', off: 'text-crit hover:bg-crit-soft' },
+                  ].map((sub) => (
+                    <button
+                      key={sub.tab}
+                      type="button"
+                      onClick={() => onTabChange(sub.tab)}
+                      title={sidebarCollapsed ? sub.label : undefined}
+                      aria-label={sub.label}
+                      aria-current={activeTab === sub.tab ? 'page' : undefined}
+                      className={`w-full flex items-center gap-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                        sidebarCollapsed ? 'justify-center px-0' : 'pl-9 pr-3.5'
+                      } ${activeTab === sub.tab ? sub.on : sub.off}`}
+                    >
+                      <sub.Icon
+                        className={sidebarCollapsed ? 'w-5 h-5 shrink-0' : 'w-4 h-4 shrink-0'}
+                        aria-hidden="true"
+                      />
+                      {!sidebarCollapsed && <span>{sub.label}</span>}
+                    </button>
+                  ))}
 
                 {item.id === 'materials' && (
                   <button
@@ -533,19 +532,25 @@ export function AppShell({
                       )}
                     </button>
 
-                    {item.id === 'materials' && isStaffLevel && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onOpenTransaction('KELUAR');
-                        }}
-                        className="w-full flex items-center gap-3 pl-9 pr-3.5 py-2 rounded-xl text-sm font-semibold text-crit hover:bg-crit-soft transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Material Keluar</span>
-                      </button>
-                    )}
+                    {item.id === 'materials' &&
+                      isStaffLevel &&
+                      [
+                        { tab: 'incoming' as NavTab, label: 'Material Masuk', Icon: ArrowDownLeft, on: 'bg-ok-soft text-ok font-bold', off: 'text-ok hover:bg-ok-soft' },
+                        { tab: 'outgoing' as NavTab, label: 'Material Keluar', Icon: ArrowUpRight, on: 'bg-crit-soft text-crit font-bold', off: 'text-crit hover:bg-crit-soft' },
+                      ].map((sub) => (
+                        <button
+                          key={sub.tab}
+                          type="button"
+                          onClick={() => handleSelectTab(sub.tab)}
+                          aria-current={activeTab === sub.tab ? 'page' : undefined}
+                          className={`w-full flex items-center gap-3 pl-9 pr-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            activeTab === sub.tab ? sub.on : sub.off
+                          }`}
+                        >
+                          <sub.Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{sub.label}</span>
+                        </button>
+                      ))}
 
                     {item.id === 'materials' && (
                       <button
@@ -619,63 +624,18 @@ export function AppShell({
         </div>
       )}
 
-      {/* Menu bawah (HP) */}
-      <nav
-        aria-label="Menu bawah"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-line pb-safe"
-      >
-        <ul className="flex items-end justify-around px-2">
-          {mobileTabs.map((tab) => {
-            const Icon = tab.icon;
-            if (tab.primary) {
-              return (
-                <li key={tab.key} className="flex-1 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={tab.onClick}
-                    aria-label="Catat transaksi"
-                    className="-mt-5 flex flex-col items-center gap-1 cursor-pointer"
-                  >
-                    <span className="w-14 h-14 rounded-full bg-brand text-brand-ink shadow-lg shadow-black/25 flex items-center justify-center active:scale-95 transition-transform">
-                      <Icon className="w-6 h-6" aria-hidden="true" />
-                    </span>
-                    <span className="text-xs font-semibold text-ink-soft pb-1.5">{tab.label}</span>
-                  </button>
-                </li>
-              );
-            }
-            return (
-              <li key={tab.key} className="flex-1">
-                <button
-                  type="button"
-                  onClick={tab.onClick}
-                  aria-current={tab.active ? 'page' : undefined}
-                  className={`relative w-full min-h-[3.75rem] flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    tab.active ? 'text-brand' : 'text-ink-soft'
-                  }`}
-                >
-                  {tab.active && (
-                    <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" aria-hidden="true" />
-                  )}
-                  <span className="relative">
-                    <Icon className="w-6 h-6" aria-hidden="true" />
-                    {(tab.badge ?? 0) > 0 && (
-                      <span
-                        className={`absolute -top-1.5 -right-3 min-w-[1.15rem] h-[1.15rem] px-1 rounded-full text-[10px] font-bold leading-[1.15rem] text-center ${
-                          tab.badgeTone === 'out' ? 'bg-out text-out-ink' : 'bg-warn text-warn-ink'
-                        }`}
-                      >
-                        {(tab.badge ?? 0) > 99 ? '99+' : tab.badge}
-                      </span>
-                    )}
-                  </span>
-                  <span>{tab.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      {/* Tombol bulat Catat (+) di kanan bawah (HP) */}
+      {isStaffLevel && (
+        <button
+          type="button"
+          onClick={() => (onChooseTransaction ? onChooseTransaction() : onOpenTransaction('MASUK'))}
+          aria-label="Catat transaksi"
+          title="Catat Transaksi"
+          className="lg:hidden fixed bottom-5 right-4 z-30 w-14 h-14 rounded-full bg-brand text-brand-ink shadow-lg shadow-black/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer mb-[env(safe-area-inset-bottom)]"
+        >
+          <Plus className="w-7 h-7" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Main Content Area */}
       <div
@@ -683,7 +643,7 @@ export function AppShell({
           sidebarCollapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64'
         } flex flex-col min-w-0 transition-[padding] duration-200`}
       >
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 pb-28 lg:pb-10 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>
