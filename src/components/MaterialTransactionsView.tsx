@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Material, StockLog, TransactionType } from '../types/warehouse';
+import { MaterialInfoModal } from './MaterialInfoModal';
 import { PageInfoModal } from './PageInfoModal';
 
 export interface StockLogChanges {
@@ -265,6 +266,7 @@ export function MaterialTransactionsView({
   const [infoOpen, setInfoOpen] = useState(true);
 
   const [editing, setEditing] = useState<StockLog | null>(null);
+  const [infoMaterial, setInfoMaterial] = useState<Material | null>(null);
   const [formQty, setFormQty] = useState('');
   const [formDate, setFormDate] = useState('');
   const [formParty, setFormParty] = useState('');
@@ -692,6 +694,48 @@ export function MaterialTransactionsView({
 
   const visibleLogs = filtered.slice(0, visibleCount);
 
+  // QCODE + nama material. Bisa diklik untuk membuka "Informasi Material"
+  // (material yang sudah dihapus dari master tampil biasa, tanpa klik).
+  const renderMaterialIdentity = (log: StockLog, size: 'table' | 'card') => {
+    const material = materialsById.get(log.materialId);
+    const interactive = Boolean(material);
+    const qcodeCls =
+      size === 'table'
+        ? 'font-mono text-sm font-bold text-ink'
+        : 'font-mono text-sm font-bold tracking-wide text-ink';
+    const nameCls =
+      size === 'table'
+        ? 'mt-0.5 font-normal text-ink break-words'
+        : 'mt-0.5 text-base font-normal leading-snug text-ink break-words';
+    const hover = interactive ? ' transition-colors group-hover:text-brand' : '';
+    const content = (
+      <>
+        <p className={qcodeCls + hover}>
+          {log.materialqcode || '-'}
+          {interactive && (
+            <Info
+              className="inline-block w-3.5 h-3.5 ml-1.5 -mt-0.5 text-ink-soft transition-colors group-hover:text-brand"
+              aria-hidden="true"
+            />
+          )}
+        </p>
+        <p className={nameCls + hover}>{log.materialName || '-'}</p>
+      </>
+    );
+    if (!material) return <div>{content}</div>;
+    return (
+      <button
+        type="button"
+        onClick={() => setInfoMaterial(material)}
+        title="Lihat informasi material"
+        aria-label={`Lihat informasi ${log.materialName}`}
+        className="group block w-full text-left rounded-lg -mx-1.5 -my-1 px-1.5 py-1 hover:bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+      >
+        {content}
+      </button>
+    );
+  };
+
   const renderActions = (log: StockLog, align: 'center' | 'end' | 'stretch' = 'end') => {
     const missing = !materialsById.has(log.materialId);
     const hint = missing ? 'Material sudah dihapus' : undefined;
@@ -982,10 +1026,7 @@ export function MaterialTransactionsView({
                 <tbody className="divide-y divide-line text-sm">
                   {visibleLogs.map((log) => (
                     <tr key={log.id} className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40">
-                      <td className="py-3 px-3 text-left">
-                        <p className="font-mono text-sm font-bold text-ink">{log.materialqcode || '-'}</p>
-                        <p className="mt-0.5 font-normal text-ink break-words">{log.materialName || '-'}</p>
-                      </td>
+                      <td className="py-3 px-3 text-left">{renderMaterialIdentity(log, 'table')}</td>
                       <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-semibold tabular-nums text-ink">
                         {fmt(log.stockBefore)}
                       </td>
@@ -1029,12 +1070,7 @@ export function MaterialTransactionsView({
                 className="p-4 rounded-2xl bg-surface border border-line flex flex-col gap-3.5"
               >
                 <div>
-                  <p className="font-mono text-sm font-bold tracking-wide text-ink">
-                    {log.materialqcode || '-'}
-                  </p>
-                  <p className="mt-0.5 text-base font-normal leading-snug text-ink break-words">
-                    {log.materialName || '-'}
-                  </p>
+                  {renderMaterialIdentity(log, 'card')}
                   <p className="mt-1 text-xs font-semibold text-ink-soft">
                     {formatDate(getLogDate(log))}
                   </p>
@@ -1062,6 +1098,8 @@ export function MaterialTransactionsView({
           </div>
         </>
       )}
+
+      <MaterialInfoModal material={infoMaterial} onClose={() => setInfoMaterial(null)} />
 
       <PageInfoModal
         variant={infoOpen ? type : null}
