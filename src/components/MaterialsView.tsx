@@ -32,7 +32,7 @@ interface MaterialsViewProps {
 
 const STATUS_TABS: { id: StockStatus | 'ALL'; label: string }[] = [
   { id: 'ALL', label: 'Semua' },
-  { id: 'AMAN', label: 'Stok Aman' },
+  { id: 'AMAN', label: 'Aman' },
   { id: 'MENIPIS', label: 'Menipis' },
   { id: 'HABIS', label: 'Habis' },
 ];
@@ -393,10 +393,10 @@ export function MaterialsView({
                   <col className="w-32" />
                   <col className="w-32" />
                   <col className="w-32" />
-                  {!readOnly && <col className="w-28" />}
+                  {!readOnly && <col className="w-32" />}
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
+                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-left">Qcode &amp; Nama Material</th>
                     <th className="py-3 px-3 text-left">Deskripsi Material</th>
                     <th className="py-3 px-3 text-center">UoM</th>
@@ -410,7 +410,7 @@ export function MaterialsView({
                   {filteredMaterials.map((item) => {
                     const status = getStockStatus(item.currentStock, item.minStock);
                     return (
-                      <tr key={item.id} className="hover:bg-surface-2 transition-colors">
+                      <tr key={item.id} className="hover:bg-surface-2 transition-colors divide-x divide-line/40">
                         <td className="py-3 px-3 text-left">
                           <p className="font-mono text-sm font-bold text-ink">{item.qcode}</p>
                           <p className="mt-0.5 font-normal text-ink break-words">{item.name}</p>
@@ -432,15 +432,16 @@ export function MaterialsView({
                         </td>
                         {!readOnly && (
                           <td className="py-3 px-3">
-                            <div className="flex items-center justify-center gap-2">
+                            <div className="mx-auto flex w-full max-w-[6.5rem] flex-col gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => onEditMaterial(item)}
                                 title="Edit Material dan Tambah Stok"
                                 aria-label={`Edit ${item.name}`}
-                                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-line text-ink-soft hover:bg-surface-2 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 h-8 w-full rounded-lg border border-line text-xs font-bold text-ink-soft hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer"
                               >
-                                <Edit3 className="w-3.5 h-3.5" />
+                                <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>Edit</span>
                               </button>
                               {onDeleteMaterial && item.currentStock <= 0 && (
                                 <button
@@ -448,9 +449,10 @@ export function MaterialsView({
                                   onClick={() => onDeleteMaterial(item)}
                                   title="Hapus material yang sudah habis"
                                   aria-label={`Hapus ${item.name}`}
-                                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-out/40 text-out hover:bg-out-soft cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 h-8 w-full rounded-lg border border-out/40 text-xs font-bold text-out hover:bg-out-soft transition-colors cursor-pointer"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>Hapus</span>
                                 </button>
                               )}
                             </div>

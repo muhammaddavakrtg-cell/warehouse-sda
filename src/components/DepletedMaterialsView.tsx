@@ -98,7 +98,7 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
                   <col className="w-36" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
+                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-left">QCODE &amp; Nama Material</th>
                     <th className="py-3 px-3 text-left">Deskripsi Material</th>
                     <th className="py-3 px-3 text-center">Kategori</th>
@@ -109,7 +109,7 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
                 </thead>
                 <tbody className="divide-y divide-line text-sm">
                   {filtered.map((m) => (
-                    <tr key={m.id} className="align-middle hover:bg-surface-2 transition-colors">
+                    <tr key={m.id} className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40">
                       <td className="py-3 px-3 text-left">
                         <p className="font-mono text-sm font-bold text-ink">{m.qcode}</p>
                         <p className="mt-0.5 font-normal text-ink break-words">{m.name}</p>

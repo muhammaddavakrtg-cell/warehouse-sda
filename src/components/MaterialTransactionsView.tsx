@@ -696,12 +696,19 @@ export function MaterialTransactionsView({
     const missing = !materialsById.has(log.materialId);
     const hint = missing ? 'Material sudah dihapus' : undefined;
     const stretch = align === 'stretch';
-    const btnSize = stretch ? 'flex-1 justify-center min-h-[38px] px-3' : 'h-8 px-3';
+    const stacked = align === 'center';
+    const btnSize = stretch
+      ? 'flex-1 justify-center min-h-[38px] px-3'
+      : stacked
+        ? 'h-8 w-full justify-center px-3'
+        : 'h-8 px-3';
     return (
       <div
-        className={`flex items-center gap-2 ${
-          align === 'center' ? 'justify-center' : align === 'end' ? 'justify-end' : ''
-        }`}
+        className={
+          stacked
+            ? 'mx-auto flex w-full max-w-[6.5rem] flex-col gap-1.5'
+            : `flex items-center gap-2 ${align === 'end' ? 'justify-end' : ''}`
+        }
       >
         <button
           type="button"
@@ -953,10 +960,10 @@ export function MaterialTransactionsView({
                   <col className="w-44" />
                   <col className="w-28" />
                   <col />
-                  {canEdit && <col className="w-40" />}
+                  {canEdit && <col className="w-32" />}
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft">
+                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-left">QCODE / Nama Material</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Terakhir</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">
@@ -969,7 +976,7 @@ export function MaterialTransactionsView({
                 </thead>
                 <tbody className="divide-y divide-line text-sm">
                   {visibleLogs.map((log) => (
-                    <tr key={log.id} className="align-middle hover:bg-surface-2 transition-colors">
+                    <tr key={log.id} className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40">
                       <td className="py-3 px-3 text-left">
                         <p className="font-mono text-sm font-bold text-ink">{log.materialqcode || '-'}</p>
                         <p className="mt-0.5 font-normal text-ink break-words">{log.materialName || '-'}</p>
@@ -983,9 +990,8 @@ export function MaterialTransactionsView({
                           {cfg.sign}
                           {fmt(log.quantity)} {log.materialUnit}
                         </p>
-                        <p className="mt-0.5 text-xs text-ink-soft">
-                          {cfg.dateLabel}:{' '}
-                          <span className="font-semibold text-ink">{formatDate(getLogDate(log))}</span>
+                        <p className="mt-0.5 text-xs font-semibold text-ink-soft">
+                          {formatDate(getLogDate(log))}
                         </p>
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-bold tabular-nums text-ink">
@@ -1023,9 +1029,8 @@ export function MaterialTransactionsView({
                   <p className="mt-0.5 text-base font-normal leading-snug text-ink break-words">
                     {log.materialName || '-'}
                   </p>
-                  <p className="mt-1 text-xs text-ink-soft">
-                    {cfg.dateLabel}:{' '}
-                    <span className="font-semibold text-ink">{formatDate(getLogDate(log))}</span>
+                  <p className="mt-1 text-xs font-semibold text-ink-soft">
+                    {formatDate(getLogDate(log))}
                   </p>
                 </div>
                 {renderMaterialSummaryLines(log)}

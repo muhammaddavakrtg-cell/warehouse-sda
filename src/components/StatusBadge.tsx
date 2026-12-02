@@ -12,7 +12,7 @@ export function StockStatusBadge({ status }: { status: StockStatus }) {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap shrink-0 bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] dark:bg-[#14532D] dark:text-[#4ADE80] dark:border-[#166534]">
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>Stok Aman</span>
+        <span>Aman</span>
       </span>
     );
   }
