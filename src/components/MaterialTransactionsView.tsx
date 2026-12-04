@@ -292,15 +292,21 @@ export function MaterialTransactionsView({
 
   const materialsById = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
 
+  // Material yang stoknya habis (0) atau sudah dihapus tidak ditampilkan di halaman
+  // Material Masuk dan Material Keluar. Riwayatnya hanya ada di Material Habis dan Logbook.
   const typeLogs = useMemo(
     () =>
       logs
-        .filter((l) => l.type === type)
+        .filter((l) => {
+          if (l.type !== type) return false;
+          const material = materialsById.get(l.materialId);
+          return Boolean(material) && Number(material?.currentStock) > 0;
+        })
         .sort((a, b) => {
           const byDate = getLogDate(b).localeCompare(getLogDate(a));
           return byDate !== 0 ? byDate : String(b.createdAt).localeCompare(String(a.createdAt));
         }),
-    [logs, type]
+    [logs, type, materialsById]
   );
 
   const filtered = useMemo(() => {
