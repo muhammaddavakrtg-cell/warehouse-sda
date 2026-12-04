@@ -120,6 +120,39 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
+type LockableField = 'qcode' | 'name' | 'description';
+
+const ALL_LOCKED: Record<LockableField, boolean> = { qcode: false, name: false, description: false };
+
+// Tombol kecil di samping label untuk membuka kunci / membatalkan edit satu kolom.
+function FieldEditButton({
+  editing,
+  label,
+  onClick,
+}: {
+  editing: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  const text = editing ? `Batalkan edit ${label}` : `Edit ${label}`;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={text}
+      title={text}
+      className="shrink-0 inline-flex items-center gap-1 h-6 px-1.5 rounded-md border border-[#CBD5E1] dark:border-[#374151] text-[11px] font-semibold text-[#475569] dark:text-[#9CA3AF] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
+    >
+      {editing ? (
+        <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+      ) : (
+        <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+      )}
+      <span>{editing ? 'Batal' : 'Edit'}</span>
+    </button>
+  );
+}
+
 function getTodayDateString(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -157,6 +190,8 @@ export function MaterialFormModal({
   // Material yang ternyata sudah terdaftar -> form otomatis dialihkan ke mode edit material itu.
   const [switchedMaterial, setSwitchedMaterial] = useState<Material | null>(null);
   const [dupPopup, setDupPopup] = useState<Material | null>(null);
+  // Kolom yang sudah dibuka kuncinya pada mode edit otomatis.
+  const [unlocked, setUnlocked] = useState(ALL_LOCKED);
   const pendingQtyRef = useRef<number | null>(null);
   const qcodeInputRef = useRef<HTMLInputElement>(null);
   const activeMaterial = editingMaterial ?? switchedMaterial;
@@ -169,11 +204,7 @@ export function MaterialFormModal({
         setDescription((activeMaterial as any).description ?? '');
         setAddedQty(pendingQtyRef.current ?? 0);
         pendingQtyRef.current = null;
-        setEntryDate(
-          (activeMaterial as any).entryDate?.slice(0, 10) ||
-            activeMaterial.createdAt?.slice(0, 10) ||
-            getTodayDateString()
-        );
+        setEntryDate(getTodayDateString());
         setUom(activeMaterial.unit);
       } else {
         setQcode('');
@@ -183,6 +214,7 @@ export function MaterialFormModal({
         setEntryDate(getTodayDateString());
         setUom('pcs');
       }
+      setUnlocked(ALL_LOCKED);
       setErrorMsg('');
       setMismatchPopup(null);
       setConfirmOpen(false);
@@ -253,6 +285,25 @@ export function MaterialFormModal({
   const isEdit = Boolean(activeMaterial);
   const isLocked = Boolean(duplicateMaterial);
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
+
+  const isAutoEdit = Boolean(switchedMaterial && !editingMaterial);
+  const isReadOnly = (field: LockableField) => isAutoEdit && !unlocked[field];
+  const lockedClass =
+    'read-only:bg-[#E2E8F0] dark:read-only:bg-[#1F2937] read-only:text-[#475569] dark:read-only:text-[#9CA3AF] read-only:cursor-default';
+
+  const toggleFieldLock = (field: LockableField) => {
+    if (!activeMaterial) return;
+    if (unlocked[field]) {
+      // Batal: kembalikan nilai asli lalu kunci lagi.
+      if (field === 'qcode') setQcode(activeMaterial.qcode);
+      if (field === 'name') setName(activeMaterial.name);
+      if (field === 'description') setDescription(activeMaterial.description ?? '');
+    } else {
+      window.setTimeout(() => document.getElementById(`mat-${field}`)?.focus(), 0);
+    }
+    setUnlocked((prev) => ({ ...prev, [field]: !prev[field] }));
+    setErrorMsg('');
+  };
 
   const isFormValid =
     qcode.trim().length > 0 &&
@@ -410,7 +461,7 @@ export function MaterialFormModal({
               Form terkunci: QCODE ini sudah terdaftar.
             </div>
           )}
-          {switchedMaterial && !editingMaterial && (
+          {isAutoEdit && (
             <div
               role="status"
               className="dup-banner flex items-start gap-2.5 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
@@ -419,75 +470,95 @@ export function MaterialFormModal({
               <p className="text-xs leading-relaxed">
                 <span className="font-bold">Mode edit otomatis.</span> QCODE ini sudah terdaftar, jadi
                 datanya sudah dimuat. Isi <span className="font-bold">Tambah Stok</span> lalu simpan.
+                QCODE, nama, dan deskripsi dikunci; tekan <span className="font-bold">Edit</span> jika
+                perlu mengubahnya.
               </p>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label
-                htmlFor="mat-qcode"
-                className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB] mb-1"
-              >
-                QCODE Material *
-              </label>
+              <div className="flex items-center justify-between gap-2 min-h-[24px] mb-1">
+                <label
+                  htmlFor="mat-qcode"
+                  className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB]"
+                >
+                  QCODE Material *
+                </label>
+                {isAutoEdit && (
+                  <FieldEditButton editing={unlocked.qcode} label="QCODE" onClick={() => toggleFieldLock('qcode')} />
+                )}
+              </div>
               <input
                 id="mat-qcode"
                 ref={qcodeInputRef}
                 type="text"
                 required
+                readOnly={isReadOnly('qcode')}
                 value={qcode}
                 onChange={(e) => {
                   setQcode(e.target.value.toUpperCase());
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: QC-001"
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed ${lockedClass}`}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="mat-name"
-                className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB] mb-1"
-              >
-                Nama Material *
-              </label>
+              <div className="flex items-center justify-between gap-2 min-h-[24px] mb-1">
+                <label
+                  htmlFor="mat-name"
+                  className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB]"
+                >
+                  Nama Material *
+                </label>
+                {isAutoEdit && (
+                  <FieldEditButton editing={unlocked.name} label="nama material" onClick={() => toggleFieldLock('name')} />
+                )}
+              </div>
               <input
                 id="mat-name"
                 type="text"
                 disabled={isLocked}
                 required
+                readOnly={isReadOnly('name')}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
                   setErrorMsg('');
                 }}
                 placeholder="Contoh: Kabel NYM 3x2.5mm"
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed ${lockedClass}`}
               />
             </div>
           </div>
 
           <div>
-            <label
-              htmlFor="mat-description"
-              className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB] mb-1"
-            >
-              Deskripsi Material *
-            </label>
+            <div className="flex items-center justify-between gap-2 min-h-[24px] mb-1">
+              <label
+                htmlFor="mat-description"
+                className="block text-xs font-bold text-[#334155] dark:text-[#D1D5DB]"
+              >
+                Deskripsi Material *
+              </label>
+              {isAutoEdit && (
+                <FieldEditButton editing={unlocked.description} label="deskripsi" onClick={() => toggleFieldLock('description')} />
+              )}
+            </div>
             <textarea
               id="mat-description"
               rows={2}
               disabled={isLocked}
               required
+              readOnly={isReadOnly('description')}
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
                 setErrorMsg('');
               }}
               placeholder="Tuliskan spesifikasi atau deskripsi material..."
-              className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm focus:outline-none focus:ring-2 focus:ring-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed ${lockedClass}`}
             />
           </div>
 

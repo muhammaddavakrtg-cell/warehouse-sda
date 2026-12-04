@@ -6,7 +6,6 @@ import {
   FileText,
   Plus,
   Search,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { Material, StockStatus, TransactionType } from '../types/warehouse';
@@ -25,14 +24,12 @@ interface MaterialsViewProps {
   canEdit?: boolean;
   canExport?: boolean;
   readOnly?: boolean;
-  onDeleteMaterial?: (material: Material) => void;
 }
 
 const STATUS_TABS: { id: StockStatus | 'ALL'; label: string }[] = [
   { id: 'ALL', label: 'Semua' },
   { id: 'AMAN', label: 'Aman' },
   { id: 'MENIPIS', label: 'Menipis' },
-  { id: 'HABIS', label: 'Habis' },
 ];
 
 interface DescriptionCellProps {
@@ -89,7 +86,6 @@ export function MaterialsView({
   onEditMaterial,
   canExport = false,
   readOnly = false,
-  onDeleteMaterial,
 }: MaterialsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
@@ -330,17 +326,6 @@ export function MaterialsView({
                         <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>Edit Material & Stok</span>
                       </button>
-                      {onDeleteMaterial && item.currentStock <= 0 && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMaterial(item)}
-                          aria-label={`Hapus ${item.name}`}
-                          className="inline-flex items-center justify-center gap-2 min-h-[38px] px-3 rounded-lg text-xs font-bold border border-out/40 text-out hover:bg-out-soft cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Hapus</span>
-                        </button>
-                      )}
                     </div>
                   )}
                 </article>
@@ -408,18 +393,6 @@ export function MaterialsView({
                                 <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>Edit</span>
                               </button>
-                              {onDeleteMaterial && item.currentStock <= 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => onDeleteMaterial(item)}
-                                  title="Hapus material yang sudah habis"
-                                  aria-label={`Hapus ${item.name}`}
-                                  className="inline-flex items-center justify-center gap-1.5 h-8 w-full rounded-lg border border-out/40 text-xs font-bold text-out hover:bg-out-soft transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                  <span>Hapus</span>
-                                </button>
-                              )}
                             </div>
                           </td>
                         )}

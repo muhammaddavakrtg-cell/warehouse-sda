@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PackageX, Search, Trash2, X } from 'lucide-react';
+import { Edit3, PackageX, Search, Trash2, X } from 'lucide-react';
 import type { Material } from '../types/warehouse';
 
 interface DepletedMaterialsViewProps {
@@ -7,6 +7,10 @@ interface DepletedMaterialsViewProps {
   isLoading?: boolean;
   /** Menghapus semua material habis (dicatat ke Riwayat Material Habis). Kosongkan untuk menyembunyikan tombol. */
   onDeleteDepleted?: (items: Material[]) => Promise<void>;
+  /** Edit / restock satu material. Kosongkan untuk menyembunyikan tombol. */
+  onEditMaterial?: (material: Material) => void;
+  /** Hapus satu material. Kosongkan untuk menyembunyikan tombol. */
+  onDeleteMaterial?: (material: Material) => void;
 }
 
 function formatDate(value: string) {
@@ -25,6 +29,8 @@ export function DepletedMaterialsView({
   materials,
   isLoading = false,
   onDeleteDepleted,
+  onEditMaterial,
+  onDeleteMaterial,
 }: DepletedMaterialsViewProps) {
   const [query, setQuery] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -72,6 +78,36 @@ export function DepletedMaterialsView({
   };
 
   const canConfirm = confirmText.trim().toUpperCase() === 'HAPUS';
+  const hasActions = Boolean(onEditMaterial || onDeleteMaterial);
+
+  const renderActions = (m: Material) => (
+    <div className="flex gap-1.5 md:flex-col md:mx-auto md:max-w-[6.5rem]">
+      {onEditMaterial && (
+        <button
+          type="button"
+          onClick={() => onEditMaterial(m)}
+          title="Edit Material dan Tambah Stok"
+          aria-label={`Edit ${m.name}`}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[32px] w-full rounded-lg border border-line text-xs font-bold text-ink-soft hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer"
+        >
+          <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Edit</span>
+        </button>
+      )}
+      {onDeleteMaterial && (
+        <button
+          type="button"
+          onClick={() => onDeleteMaterial(m)}
+          title="Hapus material yang sudah habis"
+          aria-label={`Hapus ${m.name}`}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[32px] w-full rounded-lg border border-out/40 text-xs font-bold text-out hover:bg-out-soft transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Hapus</span>
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <section className="space-y-5">
@@ -137,13 +173,14 @@ export function DepletedMaterialsView({
           {/* Tampilan tabel untuk layar lebar */}
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[760px] table-fixed border-collapse">
+              <table className="w-full min-w-[880px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-56" />
                   <col />
                   <col className="w-24" />
                   <col className="w-36" />
                   <col className="w-36" />
+                  {hasActions && <col className="w-32" />}
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
@@ -152,6 +189,7 @@ export function DepletedMaterialsView({
                     <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center">Stok Minimum</th>
                     <th className="py-3 px-3 text-center">Diperbarui</th>
+                    {hasActions && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line text-sm">
@@ -179,6 +217,7 @@ export function DepletedMaterialsView({
                       <td className="py-3 px-3 text-center whitespace-nowrap text-xs text-ink-soft">
                         {formatDate(m.updatedAt)}
                       </td>
+                      {hasActions && <td className="py-3 px-3">{renderActions(m)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -221,6 +260,7 @@ export function DepletedMaterialsView({
                     {formatDate(m.updatedAt)}
                   </dd>
                 </dl>
+                {hasActions && renderActions(m)}
               </div>
             ))}
           </div>

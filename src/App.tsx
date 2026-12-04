@@ -635,9 +635,21 @@ export default function App() {
   );
 
   const handleNavigateMaterials = useCallback((statusFilter: StockStatus | 'ALL' = 'ALL') => {
+    // Material habis punya halaman sendiri, tidak tampil di Master Material
+    if (statusFilter === 'HABIS') {
+      setMaterialsStatusFilter('ALL');
+      setActiveTab('depleted');
+      return;
+    }
     setMaterialsStatusFilter(statusFilter);
     setActiveTab('materials');
   }, []);
+
+  // Daftar untuk Master Material: hanya material yang stoknya belum habis
+  const availableMaterials = useMemo(
+    () => materials.filter((m) => Number(m.currentStock) > 0),
+    [materials]
+  );
 
   const handleCreateMaterial = useCallback(
     async (input: CreateMaterialInput & { entryDate?: string }) => {
@@ -817,6 +829,7 @@ export default function App() {
       const addedStock = Math.max(0, Number(input.addedStock) || 0);
       const stockBefore = Number(target.currentStock) || 0;
       const stockAfter = stockBefore + addedStock;
+      const entryTimestamp = getEntryTimestamp(input.entryDate);
 
       const { data, error } = await supabase
         .from('materials')
@@ -857,6 +870,7 @@ export default function App() {
               session?.user?.email?.split('@')[0] ||
               'Staf Gudang',
             notes: 'Penambahan stok melalui menu Edit Material',
+            ...(entryTimestamp ? { created_at: entryTimestamp } : {}),
           });
 
         if (logError) {
@@ -1195,13 +1209,12 @@ export default function App() {
 
         {activeTab === 'materials' && (
           <MaterialsView
-            materials={materials}
+            materials={availableMaterials}
             statusFilter={materialsStatusFilter}
             onStatusFilterChange={setMaterialsStatusFilter}
             canEdit={canEdit}
             canExport={canExport}
             readOnly={!isStaffLevel}
-            onDeleteMaterial={isStaffLevel && canEdit ? handleDeleteMaterial : undefined}
             onAddMaterial={() => {
               if (!canEdit) {
                 pushToast(
@@ -1268,6 +1281,15 @@ export default function App() {
               materials={materials}
               isLoading={isLoading}
               onDeleteDepleted={isStaffLevel && canEdit ? handleDeleteDepletedMaterials : undefined}
+              onDeleteMaterial={isStaffLevel && canEdit ? handleDeleteMaterial : undefined}
+              onEditMaterial={
+                isStaffLevel && canEdit
+                  ? (mat) => {
+                      setEditingMaterial(mat);
+                      setMatModalOpen(true);
+                    }
+                  : undefined
+              }
             />
             <PageInfoModal
               variant={depletedInfoOpen ? 'HABIS' : null}
