@@ -287,6 +287,9 @@ export function MaterialFormModal({
   const addedStockValue = Math.max(0, Number(addedQty) || 0);
 
   const isAutoEdit = Boolean(switchedMaterial && !editingMaterial);
+  // Angka untuk pop up konfirmasi (material baru: stok terakhir = 0).
+  const stockBefore = Number(activeMaterial?.currentStock) || 0;
+  const qtyToSave = isEdit ? addedStockValue : Math.max(1, Number(addedQty) || 1);
   const isReadOnly = (field: LockableField) => isAutoEdit && !unlocked[field];
   const lockedClass =
     'read-only:bg-[#E2E8F0] dark:read-only:bg-[#1F2937] read-only:text-[#475569] dark:read-only:text-[#9CA3AF] read-only:cursor-default';
@@ -956,9 +959,21 @@ export function MaterialFormModal({
                 <dd className="text-[#0F172A] dark:text-[#F9FAFB] whitespace-pre-line break-words">{description.trim()}</dd>
               </div>
               <div className="px-3.5 py-2 flex justify-between gap-3">
-                <dt className="text-[#475569] dark:text-[#9CA3AF]">Jumlah</dt>
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Stok Terakhir</dt>
                 <dd className="font-mono font-bold text-[#0F172A] dark:text-[#F9FAFB] tabular-nums">
-                  +{isEdit ? addedStockValue : Math.max(1, Number(addedQty) || 1)} {uom}
+                  {stockBefore} {uom}
+                </dd>
+              </div>
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Stok yang Ditambah</dt>
+                <dd className="font-mono font-bold text-[#0F172A] dark:text-[#F9FAFB] tabular-nums">
+                  +{qtyToSave} {uom}
+                </dd>
+              </div>
+              <div className="px-3.5 py-2 flex justify-between gap-3">
+                <dt className="text-[#475569] dark:text-[#9CA3AF]">Jumlah Stok</dt>
+                <dd className="font-mono font-bold text-green-700 dark:text-green-400 tabular-nums">
+                  {stockBefore + qtyToSave} {uom}
                 </dd>
               </div>
               <div className="px-3.5 py-2 flex justify-between gap-3">
