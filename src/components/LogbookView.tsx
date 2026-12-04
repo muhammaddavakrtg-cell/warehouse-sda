@@ -1,40 +1,174 @@
 import { useMemo, useState } from 'react';
-import { Calendar, ClipboardList, FileSpreadsheet, FileText, Search, X } from 'lucide-react';
-import type { StockLog, TransactionType } from '../types/warehouse';
+import {
+  Calendar,
+  ClipboardList,
+  FileSpreadsheet,
+  FileText,
+  Info,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
+import type { Material, StockLog, TransactionType } from '../types/warehouse';
 import { exportKeluarToExcel, exportKeluarToPdf } from '../utils/exportLogs';
-import { formatDateTime, formatNumber } from '../utils/warehouse';
+import { formatNumber } from '../utils/warehouse';
+import type { DeletedMaterialLog } from './LogbookPage';
+import { MaterialInfoModal } from './MaterialInfoModal';
 import { TransactionBadge } from './StatusBadge';
 
 interface LogbookViewProps {
   logs: StockLog[];
+  materials?: Material[];
+  deletedMaterials?: DeletedMaterialLog[];
   canExport?: boolean;
 }
 
-export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
+type KeteranganStatus = 'Masuk' | 'Keluar' | 'Habis';
+
+const EXIT_DATE_RE = /Tanggal Keluar:\s*(\d{4}-\d{2}-\d{2})/;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const toDateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Mengambil tanggal transaksi (YYYY-MM-DD) tanpa jam */
+const getLogDateKey = (log: StockLog): string => {
+  if (log.type === 'KELUAR') {
+    const match = EXIT_DATE_RE.exec(log.notes || '');
+    if (match) return match[1];
+  }
+  const d = new Date(log.createdAt);
+  return Number.isNaN(d.getTime()) ? '' : toDateKey(d);
+};
+
+/** Format tanggal ringkas tanpa jam (contoh: 04 Des 2026) */
+const formatDateOnly = (dateKey: string): string => {
+  if (!dateKey) return '-';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return '-';
+  return new Date(y, m - 1, d).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+/** Menentukan keterangan ringkas: Masuk / Keluar / Habis */
+const getKeteranganStatus = (log: StockLog): KeteranganStatus => {
+  if (Number(log.stockAfter) <= 0) return 'Habis';
+  return log.type === 'MASUK' ? 'Masuk' : 'Keluar';
+};
+
+function KeteranganBadge({ status }: { status: KeteranganStatus }) {
+  if (status === 'Habis') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5] dark:bg-[#7F1D1D]/60 dark:text-[#F87171] dark:border-[#991B1B]">
+        Habis
+      </span>
+    );
+  }
+  if (status === 'Masuk') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] dark:bg-[#14532D]/60 dark:text-[#4ADE80] dark:border-[#166534]">
+        Masuk
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74] dark:bg-[#431407]/70 dark:text-[#FB923C] dark:border-[#9A3412]">
+      Keluar
+    </span>
+  );
+}
+
+export function LogbookView({
+  logs,
+  materials = [],
+  deletedMaterials = [],
+  canExport = false,
+}: LogbookViewProps) {
   const [typeFilter, setTypeFilter] = useState<'SEMUA' | TransactionType>('SEMUA');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
+  const [infoMaterial, setInfoMaterial] = useState<Material | null>(null);
 
-  // Filter pencarian + tanggal (tanpa filter jenis), dipakai juga untuk unduhan material keluar
+  // Lookup material aktif maupun yang sudah masuk riwayat habis untuk menampilkan deskripsi saat QCODE diklik
+  const materialLookup = useMemo(() => {
+    const byId = new Map<string, Material>();
+    const byQcode = new Map<string, Material>();
+
+    for (const m of materials) {
+      byId.set(m.id, m);
+      if (m.qcode) byQcode.set(m.qcode.trim().toUpperCase(), m);
+    }
+
+    for (const del of deletedMaterials) {
+      const key = del.qcode?.trim().toUpperCase();
+      if (key && !byQcode.has(key)) {
+        byQcode.set(key, {
+          id: del.id,
+          qcode: del.qcode,
+          name: del.name,
+          description: del.description || '',
+          category: del.category || '-',
+          unit: del.unit || '-',
+          location: del.location || '-',
+          currentStock: 0,
+          minStock: 0,
+          updatedAt: del.deletedAt,
+        });
+      }
+    }
+
+    return { byId, byQcode };
+  }, [materials, deletedMaterials]);
+
+  const handleOpenMaterialInfo = (log: StockLog) => {
+    const found =
+      materialLookup.byId.get(log.materialId) ||
+      materialLookup.byQcode.get((log.materialqcode || '').trim().toUpperCase());
+
+    if (found) {
+      setInfoMaterial(found);
+      return;
+    }
+
+    // Fallback jika material tidak lagi ada di master maupun riwayat habis
+    setInfoMaterial({
+      id: log.materialId || log.id,
+      qcode: log.materialqcode || '-',
+      name: log.materialName || '-',
+      description: '',
+      category: '-',
+      unit: log.materialUnit || '-',
+      location: '-',
+      currentStock: Number(log.stockAfter) || 0,
+      minStock: 0,
+      updatedAt: log.createdAt,
+    });
+  };
+
+  // Filter pencarian + tanggal (dipakai juga untuk ekspor material keluar)
   const dateSearchLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const fromTime = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
-    const toTime = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
 
     return logs.filter((log) => {
-      const logTime = new Date(log.createdAt).getTime();
-      if (fromTime !== null && logTime < fromTime) return false;
-      if (toTime !== null && logTime > toTime) return false;
+      const dateKey = getLogDateKey(log);
+      if (dateFrom && (!dateKey || dateKey < dateFrom)) return false;
+      if (dateTo && (!dateKey || dateKey > dateTo)) return false;
 
       if (q) {
-        const match =
-          log.materialName.toLowerCase().includes(q) ||
-          log.materialqcode.toLowerCase().includes(q) ||
-          log.party.toLowerCase().includes(q) ||
-          log.pic.toLowerCase().includes(q) ||
-          log.notes.toLowerCase().includes(q);
+        const keterangan = getKeteranganStatus(log);
+        const match = [
+          log.materialName,
+          log.materialqcode,
+          log.party,
+          log.pic,
+          keterangan,
+        ]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(q));
         if (!match) return false;
       }
       return true;
@@ -49,11 +183,19 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
     [dateSearchLogs, typeFilter]
   );
 
-  // Data untuk unduhan: hanya material KELUAR, mengikuti tanggal dan pencarian
   const keluarLogs = useMemo(
     () => dateSearchLogs.filter((log) => log.type === 'KELUAR'),
     [dateSearchLogs]
   );
+
+  const hasActiveFilter = Boolean(searchQuery || dateFrom || dateTo || typeFilter !== 'SEMUA');
+
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setDateFrom('');
+    setDateTo('');
+    setTypeFilter('SEMUA');
+  };
 
   const applyDatePreset = (preset: 'today' | '7d' | 'all') => {
     if (preset === 'all') {
@@ -62,13 +204,13 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
       return;
     }
     const now = new Date();
-    const toIso = now.toISOString().slice(0, 10);
+    const toIso = toDateKey(now);
     if (preset === 'today') {
       setDateFrom(toIso);
       setDateTo(toIso);
     } else {
       const sevenAgo = new Date(now.getTime() - 6 * 86400 * 1000);
-      setDateFrom(sevenAgo.toISOString().slice(0, 10));
+      setDateFrom(toDateKey(sevenAgo));
       setDateTo(toIso);
     }
   };
@@ -95,31 +237,75 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
   const totalMasuk = filteredLogs.filter((l) => l.type === 'MASUK').length;
   const totalKeluar = filteredLogs.filter((l) => l.type === 'KELUAR').length;
 
+  /** Identitas QCODE (klik untuk detail) + Nama Material */
+  const renderMaterialIdentity = (log: StockLog) => (
+    <button
+      type="button"
+      onClick={() => handleOpenMaterialInfo(log)}
+      title="Klik untuk melihat deskripsi material"
+      aria-label={`Lihat informasi ${log.materialName}`}
+      className="group block w-full text-left rounded-lg -mx-1.5 -my-1 px-1.5 py-1 hover:bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+    >
+      <p className="font-mono text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA] inline-flex items-center gap-1.5 group-hover:underline">
+        <span>{log.materialqcode || '-'}</span>
+        <Info className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden="true" />
+      </p>
+      <p className="mt-0.5 font-normal text-ink break-words leading-snug">
+        {log.materialName || '-'}
+      </p>
+    </button>
+  );
+
+  /** Pemisahan jelas antara Sumber (Masuk) dan Pemohon (Keluar) */
+  const renderPartyAndPic = (log: StockLog) => {
+    const isMasuk = log.type === 'MASUK';
+    return (
+      <div className="space-y-1 text-xs leading-snug">
+        <div className="flex items-start gap-1.5">
+          <span
+            className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
+              isMasuk
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/60'
+                : 'bg-orange-50 text-orange-700 border border-orange-200/80 dark:bg-orange-950/50 dark:text-orange-400 dark:border-orange-800/60'
+            }`}
+          >
+            {isMasuk ? 'Sumber' : 'Pemohon'}
+          </span>
+          <span className="font-medium text-ink break-words">{log.party || '-'}</span>
+        </div>
+        <p className="text-ink-soft pl-0.5">
+          <span>{isMasuk ? 'PIC:' : 'Area / PIC:'}</span>{' '}
+          <span className="text-ink font-medium">{log.pic || '-'}</span>
+        </p>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Filter Controls Card */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] space-y-4">
-        <div className="flex flex-col lg:flex-row gap-3">
+      <div className="p-4 rounded-2xl bg-surface border border-line space-y-3.5">
+        <div className="flex flex-col lg:flex-row gap-2.5">
           {/* Search */}
           <div className="relative flex-1">
             <Search
-              className="w-4 h-4 text-[#334155] dark:text-[#D1D5DB] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-ink-soft absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari material, qcode, supplier/pemohon, PIC, atau catatan..."
+              placeholder="Cari QCODE, nama material, sumber/pemohon, atau PIC..."
               aria-label="Cari logbook"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-sm text-[#0F172A] dark:text-[#F9FAFB] placeholder:text-slate-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] dark:focus:ring-[#3B82F6]"
+              className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl border border-line bg-surface-2 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand/30"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Hapus pencarian"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#334155] dark:text-[#D1D5DB] hover:bg-slate-200 dark:hover:bg-gray-800 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg text-ink-soft hover:bg-surface cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -130,60 +316,62 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <div className="relative flex-1 sm:flex-initial">
               <Calendar
-                className="w-4 h-4 text-[#334155] dark:text-[#D1D5DB] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 type="date"
                 value={dateFrom}
+                max={dateTo || undefined}
                 onChange={(e) => setDateFrom(e.target.value)}
                 aria-label="Dari tanggal"
-                className="w-full sm:w-auto min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-xs sm:text-sm font-mono text-[#0F172A] dark:text-[#F9FAFB] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] dark:focus:ring-[#3B82F6]"
+                className="w-full sm:w-auto min-h-[42px] pl-9 pr-3 py-2 rounded-xl border border-line bg-surface-2 text-xs sm:text-sm font-mono text-ink [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
-            <span className="text-xs font-semibold text-[#334155] dark:text-[#D1D5DB]">s/d</span>
+            <span className="text-xs font-semibold text-ink-soft">s/d</span>
             <input
               type="date"
               value={dateTo}
+              min={dateFrom || undefined}
               onChange={(e) => setDateTo(e.target.value)}
               aria-label="Sampai tanggal"
-              className="flex-1 sm:flex-initial min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-xs sm:text-sm font-mono text-[#0F172A] dark:text-[#F9FAFB] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] dark:focus:ring-[#3B82F6]"
+              className="flex-1 sm:flex-initial min-h-[42px] px-3 py-2 rounded-xl border border-line bg-surface-2 text-xs sm:text-sm font-mono text-ink [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-brand/30"
             />
           </div>
 
           {canExport && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={keluarLogs.length === 0 || exporting !== null}
-              onClick={() => handleExport('pdf')}
-              title="Unduh daftar material keluar (PDF)"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{exporting === 'pdf' ? 'Membuat PDF...' : 'PDF Material Keluar'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={keluarLogs.length === 0 || exporting !== null}
-              onClick={() => handleExport('excel')}
-              title="Unduh daftar material keluar (Excel)"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border border-[#CBD5E1] dark:border-[#374151] bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{exporting === 'excel' ? 'Membuat Excel...' : 'Excel Material Keluar'}</span>
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={keluarLogs.length === 0 || exporting !== null}
+                onClick={() => handleExport('pdf')}
+                title={`Unduh ${keluarLogs.length} data material keluar (PDF)`}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border border-line bg-surface text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                <span>{exporting === 'pdf' ? 'Membuat PDF...' : 'PDF Keluar'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={keluarLogs.length === 0 || exporting !== null}
+                onClick={() => handleExport('excel')}
+                title={`Unduh ${keluarLogs.length} data material keluar (Excel)`}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border border-line bg-surface text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>{exporting === 'excel' ? 'Membuat Excel...' : 'Excel Keluar'}</span>
+              </button>
+            </div>
           )}
         </div>
 
         {/* Type Filter + Date Presets + Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="tablist"
               aria-label="Filter jenis transaksi"
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F8FAFC] dark:bg-[#090D16] border border-[#CBD5E1] dark:border-[#374151]"
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-2 border border-line"
             >
               {(['SEMUA', 'MASUK', 'KELUAR'] as const).map((type) => {
                 const active = typeFilter === type;
@@ -194,10 +382,10 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
                     aria-selected={active}
                     type="button"
                     onClick={() => setTypeFilter(type)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-[#1D4ED8] text-white dark:bg-[#3B82F6] dark:text-[#090D16]'
-                        : 'text-[#334155] dark:text-[#D1D5DB] hover:text-[#0F172A] dark:hover:text-[#F9FAFB]'
+                        : 'text-ink-soft hover:text-ink'
                     }`}
                   >
                     {type}
@@ -206,36 +394,37 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
               })}
             </div>
 
-            <div className="inline-flex items-center gap-1">
+            <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => applyDatePreset('today')}
-                className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#CBD5E1] dark:border-[#374151] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
+                className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-line text-ink-soft hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
               >
                 Hari Ini
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('7d')}
-                className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#CBD5E1] dark:border-[#374151] hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
+                className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-line text-ink-soft hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
               >
                 7 Hari
               </button>
-              {(dateFrom || dateTo) && (
+              {hasActiveFilter && (
                 <button
                   type="button"
-                  onClick={() => applyDatePreset('all')}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline cursor-pointer"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:bg-surface-2 transition-colors cursor-pointer"
                 >
-                  Semua Tanggal
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  Reset
                 </button>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs font-medium text-[#334155] dark:text-[#D1D5DB] tabular-nums">
+          <div className="flex items-center gap-2.5 text-xs font-medium text-ink-soft tabular-nums">
             <span>
-              Total: <strong className="text-[#0F172A] dark:text-[#F9FAFB]">{filteredLogs.length}</strong>
+              Total: <strong className="text-ink">{filteredLogs.length}</strong>
             </span>
             <span aria-hidden="true">·</span>
             <span className="text-[#15803D] dark:text-[#4ADE80] font-semibold">
@@ -251,12 +440,14 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
 
       {/* Empty State */}
       {filteredLogs.length === 0 ? (
-        <div className="p-10 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] text-center">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-gray-800 text-[#334155] dark:text-[#D1D5DB] flex items-center justify-center">
+        <div className="p-10 rounded-2xl bg-surface border border-line text-center">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-surface-2 text-ink-soft flex items-center justify-center">
             <ClipboardList className="w-6 h-6" aria-hidden="true" />
           </div>
-          <p className="mt-3 font-display font-bold text-base">Belum Ada Riwayat yang Cocok</p>
-          <p className="mt-1 text-sm text-[#334155] dark:text-[#D1D5DB]">
+          <p className="mt-3 font-display font-bold text-base text-ink">
+            Belum Ada Riwayat yang Cocok
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
             Sesuaikan rentang tanggal, jenis transaksi, atau kata kunci pencarian.
           </p>
         </div>
@@ -264,138 +455,150 @@ export function LogbookView({ logs, canExport = false }: LogbookViewProps) {
         <>
           {/* Mobile Timeline Card View */}
           <div className="grid grid-cols-1 gap-3 md:hidden">
-            {filteredLogs.map((log) => (
-              <article
-                key={log.id}
-                className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <TransactionBadge type={log.type} />
-                  <span className="font-mono text-xs tabular-nums text-[#334155] dark:text-[#D1D5DB]">
-                    {formatDateTime(log.createdAt)}
-                  </span>
-                </div>
-
-                <div>
-                  <p className="font-mono text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB]">
-                    {log.materialqcode}
-                  </p>
-                  <h3 className="font-display font-normal text-base leading-snug">
-                    {log.materialName}
-                  </h3>
-                </div>
-
-                <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#090D16] border border-[#CBD5E1] dark:border-[#374151]">
-                  <div>
-                    <span className="text-[11px] text-[#334155] dark:text-[#D1D5DB]">Perubahan</span>
-                    <p
-                      className={`font-mono text-base font-extrabold tabular-nums ${
-                        log.type === 'MASUK'
-                          ? 'text-[#15803D] dark:text-[#4ADE80]'
-                          : 'text-[#C2410C] dark:text-[#FB923C]'
-                      }`}
-                    >
-                      {log.type === 'MASUK' ? '+' : '-'}
-                      {formatNumber(log.quantity)} {log.materialUnit}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[11px] text-[#334155] dark:text-[#D1D5DB]">
-                      Stok Awal → Akhir
+            {filteredLogs.map((log) => {
+              const dateKey = getLogDateKey(log);
+              const keterangan = getKeteranganStatus(log);
+              return (
+                <article
+                  key={log.id}
+                  className="p-4 rounded-2xl bg-surface border border-line space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <TransactionBadge type={log.type} />
+                      <KeteranganBadge status={keterangan} />
+                    </div>
+                    <span className="text-xs font-semibold tabular-nums text-ink-soft">
+                      {formatDateOnly(dateKey)}
                     </span>
-                    <p className="font-mono text-sm font-bold tabular-nums">
-                      {formatNumber(log.stockBefore)} → {formatNumber(log.stockAfter)}{' '}
-                      <span className="text-xs font-normal">{log.materialUnit}</span>
-                    </p>
                   </div>
-                </div>
 
-                <div className="text-xs text-[#334155] dark:text-[#D1D5DB] space-y-1">
-                  <p>
-                    <strong className="text-[#0F172A] dark:text-[#F9FAFB]">
-                      {log.type === 'MASUK' ? 'Sumber:' : 'Pemohon:'}
-                    </strong>{' '}
-                    {log.party} · <strong className="text-[#0F172A] dark:text-[#F9FAFB]">PIC:</strong>{' '}
-                    {log.pic}
-                  </p>
-                  {log.notes && <p className="italic">"{log.notes}"</p>}
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div>{renderMaterialIdentity(log)}</div>
 
-          {/* Desktop Audit Table */}
-          <div className="hidden md:block rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#090D16] text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
-                    <th className="py-3.5 px-4 whitespace-nowrap">Waktu Transaksi</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Jenis</th>
-                    <th className="py-3.5 px-4">Material & qcode</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Jumlah</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Stok Awal → Akhir</th>
-                    <th className="py-3.5 px-4">Sumber / Pemohon & PIC</th>
-                    <th className="py-3.5 px-4">Catatan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#CBD5E1] dark:divide-[#374151] text-sm">
-                  {filteredLogs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-slate-50 dark:hover:bg-gray-800/40 transition-colors"
-                    >
-                      <td className="py-3.5 px-4 font-mono text-xs tabular-nums whitespace-nowrap text-[#334155] dark:text-[#D1D5DB]">
-                        {formatDateTime(log.createdAt)}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <TransactionBadge type={log.type} />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <p className="font-mono text-sm font-bold text-[#0F172A] dark:text-[#F9FAFB]">
-                          {log.materialqcode}
-                        </p>
-                        <p className="font-normal text-[#0F172A] dark:text-[#F9FAFB]">
-                          {log.materialName}
-                        </p>
-                      </td>
-                      <td
-                        className={`py-3.5 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                  {/* Ringkasan Stok Terpisah */}
+                  <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2 text-center">
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">Stok Awal</span>
+                      <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
+                        {formatNumber(log.stockBefore)}{' '}
+                        <span className="font-sans text-[11px] font-normal text-ink-soft">
+                          {log.materialUnit}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">Jumlah</span>
+                      <p
+                        className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
                           log.type === 'MASUK'
                             ? 'text-[#15803D] dark:text-[#4ADE80]'
                             : 'text-[#C2410C] dark:text-[#FB923C]'
                         }`}
                       >
                         {log.type === 'MASUK' ? '+' : '-'}
-                        {formatNumber(log.quantity)} {log.materialUnit}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        <span className="text-[#334155] dark:text-[#D1D5DB]">
-                          {formatNumber(log.stockBefore)}
-                        </span>{' '}
-                        <span aria-hidden="true">→</span>{' '}
-                        <strong className="text-sm text-[#0F172A] dark:text-[#F9FAFB]">
-                          {formatNumber(log.stockAfter)}
-                        </strong>{' '}
-                        <span className="text-[#334155] dark:text-[#D1D5DB]">
+                        {formatNumber(log.quantity)}{' '}
+                        <span className="font-sans text-[11px] font-normal text-ink-soft">
                           {log.materialUnit}
                         </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <p className="font-medium text-xs sm:text-sm">{log.party}</p>
-                        <p className="text-xs text-[#334155] dark:text-[#D1D5DB]">PIC: {log.pic}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#334155] dark:text-[#D1D5DB] max-w-xs">
-                        {log.notes || '—'}
-                      </td>
-                    </tr>
-                  ))}
+                      </p>
+                    </div>
+                    <div className="px-2">
+                      <span className="block text-[11px] text-ink-soft">Stok Akhir</span>
+                      <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ink">
+                        {formatNumber(log.stockAfter)}{' '}
+                        <span className="font-sans text-[11px] font-normal text-ink-soft">
+                          {log.materialUnit}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-line/60">{renderPartyAndPic(log)}</div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Desktop Audit Table */}
+          <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
+            <div className="scroll-modern overflow-x-auto">
+              <table className="w-full min-w-[960px] table-fixed border-collapse">
+                <colgroup>
+                  <col className="w-32" />
+                  <col className="w-28" />
+                  <col className="w-56" />
+                  <col className="w-28" />
+                  <col className="w-28" />
+                  <col className="w-28" />
+                  <col />
+                  <col className="w-28" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Tanggal</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Jenis</th>
+                    <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Awal</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Akhir</th>
+                    <th className="py-3 px-3 text-center">Sumber / Pemohon</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line text-sm">
+                  {filteredLogs.map((log) => {
+                    const dateKey = getLogDateKey(log);
+                    const keterangan = getKeteranganStatus(log);
+                    return (
+                      <tr
+                        key={log.id}
+                        className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40"
+                      >
+                        <td className="py-3 px-3 text-center text-xs font-medium tabular-nums whitespace-nowrap text-ink-soft">
+                          {formatDateOnly(dateKey)}
+                        </td>
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <TransactionBadge type={log.type} />
+                        </td>
+                        <td className="py-3 px-3 text-left">{renderMaterialIdentity(log)}</td>
+                        <td
+                          className={`py-3 px-3 text-center font-mono font-bold tabular-nums whitespace-nowrap ${
+                            log.type === 'MASUK'
+                              ? 'text-[#15803D] dark:text-[#4ADE80]'
+                              : 'text-[#C2410C] dark:text-[#FB923C]'
+                          }`}
+                        >
+                          {log.type === 'MASUK' ? '+' : '-'}
+                          {formatNumber(log.quantity)}{' '}
+                          <span className="font-sans text-xs font-normal text-ink-soft">
+                            {log.materialUnit}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold tabular-nums whitespace-nowrap text-ink-soft">
+                          {formatNumber(log.stockBefore)}{' '}
+                          <span className="font-sans font-normal">{log.materialUnit}</span>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-sm font-bold tabular-nums whitespace-nowrap text-ink">
+                          {formatNumber(log.stockAfter)}{' '}
+                          <span className="font-sans text-xs font-normal text-ink-soft">
+                            {log.materialUnit}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-left">{renderPartyAndPic(log)}</td>
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <KeteranganBadge status={keterangan} />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         </>
       )}
+
+      <MaterialInfoModal material={infoMaterial} onClose={() => setInfoMaterial(null)} />
     </div>
   );
 }
