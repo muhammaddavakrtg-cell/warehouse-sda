@@ -390,10 +390,11 @@ export function MaterialTransactionsView({
       }),
     ];
 
-    const blob = new Blob(['﻿' + csvLines.join('
-')], {
-      type: 'text/csv;charset=utf-8;',
-    });
+    
+const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
+  type: 'text/csv;charset=utf-8;'
+});
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
