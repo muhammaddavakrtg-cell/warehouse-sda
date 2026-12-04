@@ -603,6 +603,37 @@ export default function App() {
     );
   }, [deleteTarget, fetchWarehouseData, pushToast]);
 
+  const handleDeleteDepletedMaterials = useCallback(
+    async (items: Material[]) => {
+      if (!supabase || items.length === 0) return;
+      let deleted = 0;
+      let failed = 0;
+      let lastError = '';
+      for (const item of items) {
+        const { error } = await supabase.rpc('delete_empty_material', {
+          p_material_id: item.id,
+        });
+        if (error) {
+          failed += 1;
+          lastError = error.message;
+        } else {
+          deleted += 1;
+        }
+      }
+      if (deleted > 0) await fetchWarehouseData();
+      if (failed === 0) {
+        pushToast(
+          'success',
+          'Riwayat material habis dihapus',
+          `${deleted} material dicatat di Riwayat Material Habis.`
+        );
+      } else {
+        pushToast('error', 'Sebagian gagal dihapus', `${deleted} berhasil, ${failed} gagal. ${lastError}`);
+      }
+    },
+    [fetchWarehouseData, pushToast]
+  );
+
   const handleNavigateMaterials = useCallback((statusFilter: StockStatus | 'ALL' = 'ALL') => {
     setMaterialsStatusFilter(statusFilter);
     setActiveTab('materials');
@@ -1233,7 +1264,11 @@ export default function App() {
 
         {activeTab === 'depleted' && (
           <>
-            <DepletedMaterialsView materials={materials} isLoading={isLoading} />
+            <DepletedMaterialsView
+              materials={materials}
+              isLoading={isLoading}
+              onDeleteDepleted={isStaffLevel && canEdit ? handleDeleteDepletedMaterials : undefined}
+            />
             <PageInfoModal
               variant={depletedInfoOpen ? 'HABIS' : null}
               onClose={() => setDepletedInfoOpen(false)}

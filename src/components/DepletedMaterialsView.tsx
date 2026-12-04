@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
-import { PackageX, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { PackageX, Search, Trash2, X } from 'lucide-react';
 import type { Material } from '../types/warehouse';
 
 interface DepletedMaterialsViewProps {
   materials: Material[];
   isLoading?: boolean;
+  /** Menghapus semua material habis (dicatat ke Riwayat Material Habis). Kosongkan untuk menyembunyikan tombol. */
+  onDeleteDepleted?: (items: Material[]) => Promise<void>;
 }
 
 function formatDate(value: string) {
@@ -19,8 +21,15 @@ function formatDate(value: string) {
   });
 }
 
-export function DepletedMaterialsView({ materials, isLoading = false }: DepletedMaterialsViewProps) {
+export function DepletedMaterialsView({
+  materials,
+  isLoading = false,
+  onDeleteDepleted,
+}: DepletedMaterialsViewProps) {
   const [query, setQuery] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const depleted = useMemo(
     () => materials.filter((m) => Number(m.currentStock) <= 0),
@@ -31,11 +40,38 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
     const q = query.trim().toLowerCase();
     if (!q) return depleted;
     return depleted.filter((m) =>
-      [m.qcode, m.name, m.category, m.unit, m.description]
+      [m.qcode, m.name, m.unit, m.description]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(q))
     );
   }, [depleted, query]);
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) setConfirmOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmOpen, busy]);
+
+  const openConfirm = () => {
+    setConfirmText('');
+    setConfirmOpen(true);
+  };
+
+  const runDelete = async () => {
+    if (!onDeleteDepleted || busy) return;
+    setBusy(true);
+    try {
+      await onDeleteDepleted(depleted);
+      setConfirmOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canConfirm = confirmText.trim().toUpperCase() === 'HAPUS';
 
   return (
     <section className="space-y-5">
@@ -46,9 +82,22 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
             Material yang stoknya sudah 0 dan perlu diisi ulang.
           </p>
         </div>
-        <span className="px-3 py-1 rounded-full text-xs font-bold bg-out-soft text-out">
-          {depleted.length} material habis
-        </span>
+        <div className="flex items-center gap-2.5">
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-out-soft text-out whitespace-nowrap">
+            {depleted.length} material habis
+          </span>
+          {onDeleteDepleted && (
+            <button
+              type="button"
+              onClick={openConfirm}
+              disabled={depleted.length === 0}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-semibold border border-out/50 text-out hover:bg-out-soft transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              Hapus Riwayat
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="relative">
@@ -60,7 +109,7 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari kode, nama, kategori, atau UoM"
+          placeholder="Cari Qcode, nama material, atau UoM"
           className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm border border-line bg-surface text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600"
         />
       </div>
@@ -88,21 +137,20 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
           {/* Tampilan tabel untuk layar lebar */}
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[820px] table-fixed border-collapse">
+              <table className="w-full min-w-[760px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-56" />
                   <col />
-                  <col className="w-36" />
                   <col className="w-24" />
-                  <col className="w-32" />
+                  <col className="w-36" />
                   <col className="w-36" />
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-center">QCODE &amp; Nama Material</th>
                     <th className="py-3 px-3 text-center">Deskripsi Material</th>
+                    <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center">Stok Minimum</th>
-                    <th className="py-3 px-3 text-center">Kategori</th>
                     <th className="py-3 px-3 text-center">Diperbarui</th>
                   </tr>
                 </thead>
@@ -122,7 +170,6 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
                           <span className="text-xs text-ink-soft">-</span>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-center text-xs text-ink">{m.category || '-'}</td>
                       <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                         {m.unit || '-'}
                       </td>
@@ -161,10 +208,6 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
                   <p className="text-xs text-ink-soft">{m.description}</p>
                 )}
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-ink-soft">Kategori</dt>
-                  <dd className="text-ink text-right">
-                    {m.category || '-'}
-                  </dd>
                   <dt className="text-ink-soft">UoM</dt>
                   <dd className="text-ink text-right">
                     {m.unit || '-'}
@@ -182,6 +225,76 @@ export function DepletedMaterialsView({ materials, isLoading = false }: Depleted
             ))}
           </div>
         </>
+      )}
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="depleted-delete-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) setConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-surface border border-line shadow-2xl overflow-hidden">
+            <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+              <div>
+                <h3 id="depleted-delete-title" className="font-display text-lg font-bold text-ink">
+                  Hapus riwayat material habis?
+                </h3>
+                <p className="mt-0.5 text-[13px] text-ink-soft">Tindakan ini tidak dapat dibatalkan.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !busy && setConfirmOpen(false)}
+                aria-label="Tutup"
+                className="w-9 h-9 flex items-center justify-center rounded-lg text-ink-soft hover:bg-surface-2 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="px-5 pb-4 space-y-3">
+              <div className="rounded-lg bg-out-soft text-out px-3.5 py-2.5 text-sm font-medium">
+                {depleted.length} material habis akan dihapus dari daftar dan dicatat di Riwayat
+                Material Habis pada Logbook.
+              </div>
+              <div>
+                <label htmlFor="depleted-confirm" className="block text-sm font-semibold text-ink mb-1.5">
+                  Ketik <span className="font-mono font-bold">HAPUS</span> untuk melanjutkan
+                </label>
+                <input
+                  id="depleted-confirm"
+                  type="text"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  autoComplete="off"
+                  placeholder="HAPUS"
+                  className="w-full h-10 px-3.5 rounded-lg text-sm border border-line bg-surface text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-line bg-surface-2 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                disabled={busy}
+                className="h-10 px-4 rounded-lg text-sm font-semibold text-ink border border-line hover:bg-surface transition cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={runDelete}
+                disabled={!canConfirm || busy}
+                className="h-10 px-5 rounded-lg text-sm font-bold bg-out text-out-ink hover:brightness-110 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {busy ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
