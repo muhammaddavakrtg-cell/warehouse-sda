@@ -1,19 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   Calendar,
   ClipboardList,
+  Eye,
   FileSpreadsheet,
   FileText,
-  Info,
   RotateCcw,
   Search,
+  UserCheck,
   X,
 } from 'lucide-react';
 import type { Material, StockLog, TransactionType } from '../types/warehouse';
 import { exportKeluarToExcel, exportKeluarToPdf } from '../utils/exportLogs';
 import { formatNumber } from '../utils/warehouse';
 import type { DeletedMaterialLog } from './LogbookPage';
-import { MaterialInfoModal } from './MaterialInfoModal';
 import { TransactionBadge } from './StatusBadge';
 
 interface LogbookViewProps {
@@ -91,63 +93,38 @@ export function LogbookView({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
-  const [infoMaterial, setInfoMaterial] = useState<Material | null>(null);
+  const [detailLog, setDetailLog] = useState<StockLog | null>(null);
 
-  // Lookup material aktif maupun yang sudah masuk riwayat habis untuk menampilkan deskripsi saat QCODE diklik
-  const materialLookup = useMemo(() => {
-    const byId = new Map<string, Material>();
-    const byQcode = new Map<string, Material>();
+  // Lookup deskripsi material dari daftar material aktif maupun riwayat habis
+  const descriptionLookup = useMemo(() => {
+    const byId = new Map<string, string>();
+    const byQcode = new Map<string, string>();
 
     for (const m of materials) {
-      byId.set(m.id, m);
-      if (m.qcode) byQcode.set(m.qcode.trim().toUpperCase(), m);
+      if (m.description) {
+        byId.set(m.id, m.description);
+        if (m.qcode) byQcode.set(m.qcode.trim().toUpperCase(), m.description);
+      }
     }
 
     for (const del of deletedMaterials) {
       const key = del.qcode?.trim().toUpperCase();
-      if (key && !byQcode.has(key)) {
-        byQcode.set(key, {
-          id: del.id,
-          qcode: del.qcode,
-          name: del.name,
-          description: del.description || '',
-          category: del.category || '-',
-          unit: del.unit || '-',
-          location: del.location || '-',
-          currentStock: 0,
-          minStock: 0,
-          updatedAt: del.deletedAt,
-        });
+      if (del.description && key && !byQcode.has(key)) {
+        byQcode.set(key, del.description);
       }
     }
 
     return { byId, byQcode };
   }, [materials, deletedMaterials]);
 
-  const handleOpenMaterialInfo = (log: StockLog) => {
-    const found =
-      materialLookup.byId.get(log.materialId) ||
-      materialLookup.byQcode.get((log.materialqcode || '').trim().toUpperCase());
-
-    if (found) {
-      setInfoMaterial(found);
-      return;
-    }
-
-    // Fallback jika material tidak lagi ada di master maupun riwayat habis
-    setInfoMaterial({
-      id: log.materialId || log.id,
-      qcode: log.materialqcode || '-',
-      name: log.materialName || '-',
-      description: '',
-      category: '-',
-      unit: log.materialUnit || '-',
-      location: '-',
-      currentStock: Number(log.stockAfter) || 0,
-      minStock: 0,
-      updatedAt: log.createdAt,
-    });
-  };
+  useEffect(() => {
+    if (!detailLog) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailLog(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detailLog]);
 
   // Filter pencarian + tanggal (dipakai juga untuk ekspor material keluar)
   const dateSearchLogs = useMemo(() => {
@@ -237,49 +214,33 @@ export function LogbookView({
   const totalMasuk = filteredLogs.filter((l) => l.type === 'MASUK').length;
   const totalKeluar = filteredLogs.filter((l) => l.type === 'KELUAR').length;
 
-  /** Identitas QCODE (klik untuk detail) + Nama Material */
-  const renderMaterialIdentity = (log: StockLog) => (
-    <button
-      type="button"
-      onClick={() => handleOpenMaterialInfo(log)}
-      title="Klik untuk melihat deskripsi material"
-      aria-label={`Lihat informasi ${log.materialName}`}
-      className="group block w-full text-left rounded-lg -mx-1.5 -my-1 px-1.5 py-1 hover:bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-    >
-      <p className="font-mono text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA] inline-flex items-center gap-1.5 group-hover:underline">
-        <span>{log.materialqcode || '-'}</span>
-        <Info className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden="true" />
-      </p>
-      <p className="mt-0.5 font-normal text-ink break-words leading-snug">
-        {log.materialName || '-'}
-      </p>
-    </button>
-  );
-
-  /** Pemisahan jelas antara Sumber (Masuk) dan Pemohon (Keluar) */
-  const renderPartyAndPic = (log: StockLog) => {
+  /** Tombol pop-up ringkas untuk melihat Sumber (Masuk) atau Pemohon (Keluar) */
+  const renderPartyPopupButton = (log: StockLog, fullWidth = false) => {
     const isMasuk = log.type === 'MASUK';
     return (
-      <div className="space-y-1 text-xs leading-snug">
-        <div className="flex items-start gap-1.5">
-          <span
-            className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
-              isMasuk
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/60'
-                : 'bg-orange-50 text-orange-700 border border-orange-200/80 dark:bg-orange-950/50 dark:text-orange-400 dark:border-orange-800/60'
-            }`}
-          >
-            {isMasuk ? 'Sumber' : 'Pemohon'}
-          </span>
-          <span className="font-medium text-ink break-words">{log.party || '-'}</span>
-        </div>
-        <p className="text-ink-soft pl-0.5">
-          <span>{isMasuk ? 'PIC:' : 'Area / PIC:'}</span>{' '}
-          <span className="text-ink font-medium">{log.pic || '-'}</span>
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={() => setDetailLog(log)}
+        title={`Klik untuk melihat detail ${isMasuk ? 'sumber & PIC' : 'pemohon & area'}`}
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+          fullWidth ? 'w-full' : ''
+        } ${
+          isMasuk
+            ? 'border-emerald-200/90 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-400 dark:hover:bg-emerald-950/70'
+            : 'border-orange-200/90 bg-orange-50/70 text-orange-700 hover:bg-orange-100/80 dark:border-orange-800/70 dark:bg-orange-950/40 dark:text-orange-400 dark:hover:bg-orange-950/70'
+        }`}
+      >
+        <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>{isMasuk ? 'Detail Sumber' : 'Detail Pemohon'}</span>
+      </button>
     );
   };
+
+  const detailDescription = detailLog
+    ? descriptionLookup.byId.get(detailLog.materialId) ||
+      descriptionLookup.byQcode.get((detailLog.materialqcode || '').trim().toUpperCase()) ||
+      ''
+    : '';
 
   return (
     <div className="space-y-4">
@@ -473,7 +434,14 @@ export function LogbookView({
                     </span>
                   </div>
 
-                  <div>{renderMaterialIdentity(log)}</div>
+                  <div>
+                    <p className="font-mono text-sm font-bold text-ink">
+                      {log.materialqcode || '-'}
+                    </p>
+                    <h3 className="mt-0.5 font-normal text-base leading-snug text-ink break-words">
+                      {log.materialName || '-'}
+                    </h3>
+                  </div>
 
                   {/* Ringkasan Stok Terpisah */}
                   <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2 text-center">
@@ -513,7 +481,7 @@ export function LogbookView({
                     </div>
                   </div>
 
-                  <div className="pt-1 border-t border-line/60">{renderPartyAndPic(log)}</div>
+                  {renderPartyPopupButton(log, true)}
                 </article>
               );
             })}
@@ -522,15 +490,15 @@ export function LogbookView({
           {/* Desktop Audit Table */}
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[960px] table-fixed border-collapse">
+              <table className="w-full min-w-[920px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-32" />
                   <col className="w-28" />
-                  <col className="w-56" />
-                  <col className="w-28" />
-                  <col className="w-28" />
-                  <col className="w-28" />
                   <col />
+                  <col className="w-28" />
+                  <col className="w-28" />
+                  <col className="w-28" />
+                  <col className="w-40" />
                   <col className="w-28" />
                 </colgroup>
                 <thead>
@@ -541,7 +509,7 @@ export function LogbookView({
                     <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Awal</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Akhir</th>
-                    <th className="py-3 px-3 text-center">Sumber / Pemohon</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Sumber / Pemohon</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Keterangan</th>
                   </tr>
                 </thead>
@@ -560,7 +528,14 @@ export function LogbookView({
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <TransactionBadge type={log.type} />
                         </td>
-                        <td className="py-3 px-3 text-left">{renderMaterialIdentity(log)}</td>
+                        <td className="py-3 px-3 text-left">
+                          <p className="font-mono text-sm font-bold text-ink">
+                            {log.materialqcode || '-'}
+                          </p>
+                          <p className="mt-0.5 font-normal text-ink break-words leading-snug">
+                            {log.materialName || '-'}
+                          </p>
+                        </td>
                         <td
                           className={`py-3 px-3 text-center font-mono font-bold tabular-nums whitespace-nowrap ${
                             log.type === 'MASUK'
@@ -584,7 +559,9 @@ export function LogbookView({
                             {log.materialUnit}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-left">{renderPartyAndPic(log)}</td>
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          {renderPartyPopupButton(log)}
+                        </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <KeteranganBadge status={keterangan} />
                         </td>
@@ -598,7 +575,129 @@ export function LogbookView({
         </>
       )}
 
-      <MaterialInfoModal material={infoMaterial} onClose={() => setInfoMaterial(null)} />
+      {/* Pop-up Detail Sumber / Pemohon */}
+      {detailLog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="log-party-detail-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDetailLog(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    detailLog.type === 'MASUK'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800/60'
+                      : 'bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-950/60 dark:text-orange-400 dark:border-orange-800/60'
+                  }`}
+                >
+                  {detailLog.type === 'MASUK' ? (
+                    <ArrowDownLeft className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </div>
+                <div>
+                  <h3
+                    id="log-party-detail-title"
+                    className="font-display text-base font-bold text-slate-900 dark:text-white leading-tight"
+                  >
+                    {detailLog.type === 'MASUK'
+                      ? 'Detail Sumber Material Masuk'
+                      : 'Detail Pemohon Material Keluar'}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Tanggal: {formatDateOnly(getLogDateKey(detailLog))}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDetailLog(null)}
+                aria-label="Tutup"
+                className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-5 py-4 space-y-3.5 text-xs">
+              {/* Identitas Material */}
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 px-3.5 py-2.5">
+                <p className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                  {detailLog.materialqcode || '-'}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  {detailLog.materialName || '-'}
+                </p>
+                {detailDescription && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {detailDescription}
+                  </p>
+                )}
+              </div>
+
+              {/* Detail Sumber / Pemohon & PIC */}
+              <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                    {detailLog.type === 'MASUK' ? 'Sumber Material' : 'Pemohon / Pengambil'}
+                  </dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                    {detailLog.party || '-'}
+                  </dd>
+                </div>
+
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0 inline-flex items-center gap-1">
+                    <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{detailLog.type === 'MASUK' ? 'PIC' : 'Area Penggunaan / PIC'}</span>
+                  </dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                    {detailLog.pic || '-'}
+                  </dd>
+                </div>
+
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perubahan Stok</dt>
+                  <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                    {formatNumber(detailLog.stockBefore)} → {formatNumber(detailLog.stockAfter)}{' '}
+                    <span className="font-sans font-normal text-slate-500 dark:text-slate-400">
+                      {detailLog.materialUnit}
+                    </span>
+                  </dd>
+                </div>
+
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Keterangan</dt>
+                  <dd>
+                    <KeteranganBadge status={getKeteranganStatus(detailLog)} />
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailLog(null)}
+                className="h-9 px-4 rounded-lg text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

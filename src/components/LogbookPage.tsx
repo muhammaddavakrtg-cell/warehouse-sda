@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Archive, Info, Search, X } from 'lucide-react';
+import { Archive, Search, X } from 'lucide-react';
 import type { Material, StockLog } from '../types/warehouse';
 import { LogbookView } from './LogbookView';
-import { MaterialInfoModal } from './MaterialInfoModal';
 
 export interface DeletedMaterialLog {
   id: string;
@@ -35,22 +34,8 @@ const formatDateOnly = (iso: string) => {
   });
 };
 
-const toFallbackMaterial = (item: DeletedMaterialLog): Material => ({
-  id: item.id,
-  qcode: item.qcode,
-  name: item.name,
-  description: item.description || '',
-  category: item.category || '-',
-  unit: item.unit || '-',
-  location: item.location || '-',
-  currentStock: 0,
-  minStock: 0,
-  updatedAt: item.deletedAt,
-});
-
 function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
   const [query, setQuery] = useState('');
-  const [infoMaterial, setInfoMaterial] = useState<Material | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,7 +54,7 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
           <div>
             <h2 className="font-display font-bold text-base text-ink">Riwayat Material Habis</h2>
             <p className="text-xs text-ink-soft">
-              Catatan material yang stoknya habis lalu dihapus dari daftar material. Klik QCODE untuk melihat deskripsi.
+              Catatan material yang stoknya habis lalu dihapus dari daftar material.
             </p>
           </div>
           <span className="text-xs font-medium text-ink-soft tabular-nums">
@@ -86,7 +71,7 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari QCODE, nama material, atau petugas penghapus..."
+            placeholder="Cari QCODE, nama material, deskripsi, atau petugas..."
             aria-label="Cari riwayat material habis"
             className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl border border-line bg-surface-2 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand/30"
           />
@@ -127,22 +112,18 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
                 className="p-4 rounded-2xl bg-surface border border-line space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInfoMaterial(toFallbackMaterial(it))}
-                    title="Lihat deskripsi material"
-                    className="group text-left cursor-pointer focus:outline-none"
-                  >
-                    <p className="font-mono text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA] group-hover:underline inline-flex items-center gap-1.5">
-                      <span>{it.qcode}</span>
-                      <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    </p>
+                  <div>
+                    <p className="font-mono text-sm font-bold text-ink">{it.qcode}</p>
                     <h3 className="mt-0.5 font-normal text-base leading-snug text-ink">{it.name}</h3>
-                  </button>
+                  </div>
                   <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-out-soft text-out">
                     Habis
                   </span>
                 </div>
+
+                {it.description && (
+                  <p className="text-xs text-ink-soft leading-relaxed">{it.description}</p>
+                )}
 
                 <div className="flex items-center justify-between pt-2 border-t border-line/60 text-xs text-ink-soft">
                   <span>Tanggal: {formatDateOnly(it.deletedAt)}</span>
@@ -155,18 +136,20 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
           {/* Tampilan tabel (PC) */}
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[720px] table-fixed border-collapse">
+              <table className="w-full min-w-[760px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-36" />
-                  <col className="w-64" />
-                  <col className="w-24" />
-                  <col className="w-32" />
+                  <col className="w-60" />
                   <col />
+                  <col className="w-24" />
+                  <col className="w-28" />
+                  <col className="w-36" />
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-center whitespace-nowrap">Tanggal Dihapus</th>
                     <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
+                    <th className="py-3 px-3 text-center">Deskripsi</th>
                     <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center">Keterangan</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Dihapus Oleh</th>
@@ -182,19 +165,11 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
                         {formatDateOnly(it.deletedAt)}
                       </td>
                       <td className="py-3 px-3 text-left">
-                        <button
-                          type="button"
-                          onClick={() => setInfoMaterial(toFallbackMaterial(it))}
-                          title="Lihat deskripsi & detail material"
-                          aria-label={`Lihat informasi ${it.name}`}
-                          className="group block w-full text-left rounded-lg -mx-1.5 -my-1 px-1.5 py-1 hover:bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                        >
-                          <p className="font-mono text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA] inline-flex items-center gap-1.5 group-hover:underline">
-                            <span>{it.qcode}</span>
-                            <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          </p>
-                          <p className="mt-0.5 font-normal text-ink break-words">{it.name}</p>
-                        </button>
+                        <p className="font-mono text-sm font-bold text-ink">{it.qcode}</p>
+                        <p className="mt-0.5 font-normal text-ink break-words">{it.name}</p>
+                      </td>
+                      <td className="py-3 px-3 text-left text-xs text-ink-soft break-words">
+                        {it.description || '-'}
                       </td>
                       <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                         {it.unit || '-'}
@@ -215,8 +190,6 @@ function DeletedMaterialsLog({ items }: { items: DeletedMaterialLog[] }) {
           </div>
         </>
       )}
-
-      <MaterialInfoModal material={infoMaterial} onClose={() => setInfoMaterial(null)} />
     </div>
   );
 }
