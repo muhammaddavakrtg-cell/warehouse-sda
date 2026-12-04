@@ -20,6 +20,7 @@ import { UserManagementPanel } from './components/UserManagementPanel';
 import { ToastContainer } from './components/ToastContainer';
 import { TransactionModal } from './components/TransactionModal';
 import { TransactionTypeChooser } from './components/TransactionTypeChooser';
+import { WelcomeCard, useWelcomeToast } from './components/WelcomeGreeting';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   getAccessRoleLabel,
@@ -348,6 +349,19 @@ export default function App() {
   const canEdit = Boolean(profile?.canEdit);
   const isStaffLevel = profile?.role === 'admin' || profile?.role === 'staff';
   const canExport = isStaffLevel;
+
+  // Kunci sesi login: berubah setiap login baru, dipakai agar sambutan tampil sekali per login.
+  const welcomeSessionKey = session
+    ? `${session.user.id}:${session.user.last_sign_in_at ?? ''}`
+    : '';
+  useWelcomeToast({
+    sessionKey: welcomeSessionKey,
+    profile,
+    isLoading,
+    materials,
+    isStaffLevel,
+    pushToast,
+  });
 
   useEffect(() => {
     if (
@@ -1194,6 +1208,26 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {profile &&
+          !isLoading &&
+          ((isStaffLevel && activeTab === 'dashboard') ||
+            (!isStaffLevel && activeTab === 'materials')) && (
+            <WelcomeCard
+              sessionKey={welcomeSessionKey}
+              profile={profile}
+              materials={materials}
+              logs={logs}
+              isStaffLevel={isStaffLevel}
+              canEdit={canEdit}
+              roleLabel={getAccessRoleLabel(profile.role)}
+              onViewStock={handleNavigateMaterials}
+              onNavigate={setActiveTab}
+              onChooseTransaction={() =>
+                isStaffLevel && canEdit ? setChooserOpen(true) : handleOpenTransaction('MASUK')
+              }
+            />
+          )}
 
         {activeTab === 'dashboard' && isStaffLevel && (
           <DashboardView
