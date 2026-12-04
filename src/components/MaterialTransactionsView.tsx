@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight,
-  Check,
   Download,
+  Eye,
   FileSpreadsheet,
-  Info,
   FileText,
+  Info,
   Lock,
   Pencil,
   Plus,
@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import type { Material, StockLog, TransactionType } from '../types/warehouse';
-import { MaterialInfoModal } from './MaterialInfoModal';
 import { PageInfoModal } from './PageInfoModal';
 
 export interface StockLogChanges {
@@ -59,6 +58,7 @@ interface StockImpact {
   unit: string;
   from: number;
   to: number;
+  operationText: string;
 }
 
 const PAGE_SIZE = 25;
@@ -139,6 +139,16 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function formatStockOperation(
+  txType: TransactionType,
+  currentStock: number,
+  quantity: number,
+  unit: string
+): string {
+  const opSign = txType === 'MASUK' ? '+' : '-';
+  return `${fmt(currentStock)} ${opSign} ${fmt(quantity)} ${unit}`.trim();
 }
 
 function Modal({
@@ -225,12 +235,10 @@ function StockImpactBox({ impact }: { impact: StockImpact }) {
           : 'bg-slate-50 border-slate-200/70 dark:bg-slate-800/50 dark:border-slate-700/50'
       }`}
     >
-      <p className="text-slate-500 dark:text-slate-400">Dampak ke stok material</p>
-      <p className="mt-1 flex flex-wrap items-center gap-2 font-semibold tabular-nums text-slate-900 dark:text-white">
-        <span>
-          {fmt(impact.from)} {impact.unit}
-        </span>
-        <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+      <p className="text-slate-500 dark:text-slate-400">Perubahan stok material</p>
+      <p className="mt-1 flex flex-wrap items-center gap-1.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+        <span>{impact.operationText}</span>
+        <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
         <span className={negative ? 'text-red-600 dark:text-red-400' : ''}>
           {fmt(impact.to)} {impact.unit}
         </span>
@@ -263,10 +271,10 @@ export function MaterialTransactionsView({
   const [dateTo, setDateTo] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
-  const [infoOpen, setInfoOpen] = useState(true);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [detailLog, setDetailLog] = useState<StockLog | null>(null);
 
   const [editing, setEditing] = useState<StockLog | null>(null);
-  const [infoMaterial, setInfoMaterial] = useState<Material | null>(null);
   const [formQty, setFormQty] = useState('');
   const [formDate, setFormDate] = useState('');
   const [formParty, setFormParty] = useState('');
@@ -317,7 +325,7 @@ export function MaterialTransactionsView({
       if (dateFrom && date < dateFrom) return false;
       if (dateTo && date > dateTo) return false;
       if (!q) return true;
-      return [l.materialqcode, l.materialName, l.party, l.pic]
+      return [l.materialqcode, l.materialName, l.party, l.pic, cleanNotes(l), l.notes]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
@@ -329,7 +337,7 @@ export function MaterialTransactionsView({
 
   useEffect(() => {
     setDownloadMenuOpen(false);
-    setInfoOpen(true);
+    setInfoOpen(false);
   }, [type]);
 
   const stats = useMemo(() => {
@@ -358,7 +366,7 @@ export function MaterialTransactionsView({
       'Stok Akhir',
       cfg.partyLabel,
       cfg.picLabel,
-      'Keterangan',
+      'Penggunaan / Keterangan',
     ];
 
     const csvLines = [
@@ -382,7 +390,8 @@ export function MaterialTransactionsView({
       }),
     ];
 
-    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], {
+    const blob = new Blob(['﻿' + csvLines.join('
+')], {
       type: 'text/csv;charset=utf-8;',
     });
     const url = URL.createObjectURL(blob);
@@ -453,7 +462,7 @@ export function MaterialTransactionsView({
               <th style="text-align:center;">Stok</th>
               <th>${escapeHtml(cfg.partyLabel)}</th>
               <th>${escapeHtml(cfg.picLabel)}</th>
-              <th>Keterangan</th>
+              <th>Penggunaan / Keterangan</th>
             </tr>
           </thead>
           <tbody>${tableRows}</tbody>
@@ -468,17 +477,18 @@ export function MaterialTransactionsView({
   };
 
   useEffect(() => {
-    if (!editing && !deleting && !confirmEdit && !bulkOpen) return;
+    if (!editing && !deleting && !confirmEdit && !bulkOpen && !detailLog) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || busy) return;
       if (confirmEdit) setConfirmEdit(null);
       else if (bulkOpen) setBulkOpen(false);
       else if (deleting) setDeleting(null);
-      else setEditing(null);
+      else if (editing) setEditing(null);
+      else setDetailLog(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editing, deleting, confirmEdit, bulkOpen, busy]);
+  }, [editing, deleting, confirmEdit, bulkOpen, detailLog, busy]);
 
   const openEdit = (log: StockLog) => {
     setEditing(log);
@@ -547,6 +557,7 @@ export function MaterialTransactionsView({
     const oldDate = getLogDate(editing);
     const dateChanged = formDate !== oldDate;
     const oldQty = Number(editing.quantity);
+    const qtyDiff = Math.abs(qty - oldQty);
     const delta = type === 'MASUK' ? qty - oldQty : oldQty - qty;
     const currentStock = Number(material.currentStock) || 0;
     const newStock = currentStock + delta;
@@ -621,6 +632,12 @@ export function MaterialTransactionsView({
               unit: material.unit,
               from: currentStock,
               to: newStock,
+              operationText: formatStockOperation(
+                delta > 0 ? 'MASUK' : 'KELUAR',
+                currentStock,
+                qtyDiff,
+                material.unit
+              ),
             }
           : null,
     });
@@ -686,25 +703,31 @@ export function MaterialTransactionsView({
   const deleteMaterial = deleting ? materialsById.get(deleting.materialId) : undefined;
   const deleteImpact: StockImpact | null =
     deleting && deleteMaterial
-      ? {
-          name: deleteMaterial.name,
-          qcode: deleteMaterial.qcode,
-          unit: deleteMaterial.unit,
-          from: Number(deleteMaterial.currentStock) || 0,
-          to:
-            (Number(deleteMaterial.currentStock) || 0) +
-            (deleting.type === 'MASUK' ? -Number(deleting.quantity) : Number(deleting.quantity)),
-        }
+      ? (() => {
+          const currentStock = Number(deleteMaterial.currentStock) || 0;
+          const qty = Number(deleting.quantity) || 0;
+          const nextStock =
+            deleting.type === 'MASUK' ? currentStock - qty : currentStock + qty;
+          return {
+            name: deleteMaterial.name,
+            qcode: deleteMaterial.qcode,
+            unit: deleteMaterial.unit,
+            from: currentStock,
+            to: nextStock,
+            operationText: formatStockOperation(
+              deleting.type === 'MASUK' ? 'KELUAR' : 'MASUK',
+              currentStock,
+              qty,
+              deleteMaterial.unit
+            ),
+          };
+        })()
       : null;
   const deleteBlocked = !deleteMaterial || (deleteImpact ? deleteImpact.to < 0 : false);
 
   const visibleLogs = filtered.slice(0, visibleCount);
 
-  // QCODE + nama material. Bisa diklik untuk membuka "Informasi Material"
-  // (material yang sudah dihapus dari master tampil biasa, tanpa klik).
   const renderMaterialIdentity = (log: StockLog, size: 'table' | 'card') => {
-    const material = materialsById.get(log.materialId);
-    const interactive = Boolean(material);
     const qcodeCls =
       size === 'table'
         ? 'font-mono text-sm font-bold text-ink'
@@ -713,32 +736,11 @@ export function MaterialTransactionsView({
       size === 'table'
         ? 'mt-0.5 font-normal text-ink break-words'
         : 'mt-0.5 text-base font-normal leading-snug text-ink break-words';
-    const hover = interactive ? ' transition-colors group-hover:text-brand' : '';
-    const content = (
-      <>
-        <p className={qcodeCls + hover}>
-          {log.materialqcode || '-'}
-          {interactive && (
-            <Info
-              className="inline-block w-3.5 h-3.5 ml-1.5 -mt-0.5 text-ink-soft transition-colors group-hover:text-brand"
-              aria-hidden="true"
-            />
-          )}
-        </p>
-        <p className={nameCls + hover}>{log.materialName || '-'}</p>
-      </>
-    );
-    if (!material) return <div>{content}</div>;
     return (
-      <button
-        type="button"
-        onClick={() => setInfoMaterial(material)}
-        title="Lihat informasi material"
-        aria-label={`Lihat informasi ${log.materialName}`}
-        className="group block w-full text-left rounded-lg -mx-1.5 -my-1 px-1.5 py-1 hover:bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-      >
-        {content}
-      </button>
+      <div>
+        <p className={qcodeCls}>{log.materialqcode || '-'}</p>
+        <p className={nameCls}>{log.materialName || '-'}</p>
+      </div>
     );
   };
 
@@ -816,20 +818,38 @@ export function MaterialTransactionsView({
     );
   };
 
-  const renderDetail = (log: StockLog) => {
-    const notes = type === 'MASUK' ? (log.notes || '').trim() : cleanNotes(log);
-    const noteLabel = type === 'MASUK' ? 'Keterangan' : 'Penggunaan';
+  const renderKeteranganPopupButton = (log: StockLog, fullWidth = false) => {
+    const isKeluar = type === 'KELUAR';
     return (
-      <dl className="grid grid-cols-[7.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs leading-snug">
-        <dt className="text-ink-soft">{cfg.partyLabel}:</dt>
-        <dd className="text-ink break-words">{log.party || '-'}</dd>
-        <dt className="text-ink-soft">{cfg.picLabel}:</dt>
-        <dd className="text-ink break-words">{log.pic || '-'}</dd>
-        <dt className="text-ink-soft">{noteLabel}:</dt>
-        <dd className="text-ink line-clamp-1 break-words">{notes || '-'}</dd>
-      </dl>
+      <button
+        type="button"
+        onClick={() => setDetailLog(log)}
+        title={
+          isKeluar
+            ? 'Klik untuk melihat detail pengambil, area, dan penggunaan'
+            : 'Klik untuk melihat detail sumber, PIC, dan keterangan'
+        }
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+          fullWidth ? 'w-full' : ''
+        } ${
+          isKeluar
+            ? 'border-orange-200/90 bg-orange-50/70 text-orange-700 hover:bg-orange-100/80 dark:border-orange-800/70 dark:bg-orange-950/40 dark:text-orange-400 dark:hover:bg-orange-950/70'
+            : 'border-emerald-200/90 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-400 dark:hover:bg-emerald-950/70'
+        }`}
+      >
+        <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>{isKeluar ? 'Lihat Keterangan' : 'Detail Keterangan'}</span>
+      </button>
     );
   };
+
+  const detailUsageText = detailLog
+    ? detailLog.type === 'MASUK'
+      ? (detailLog.notes || '').trim()
+      : cleanNotes(detailLog)
+    : '';
+
+  const detailMaterial = detailLog ? materialsById.get(detailLog.materialId) : undefined;
 
   return (
     <div className="space-y-3.5">
@@ -939,7 +959,7 @@ export function MaterialTransactionsView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari QCODE, nama material, atau nama orang"
+            placeholder="Cari QCODE, nama material, pengambil, atau penggunaan"
             aria-label="Cari transaksi"
             className={`${INPUT_CLASS} pl-8 !bg-white dark:!bg-[#111827]`}
           />
@@ -1006,14 +1026,14 @@ export function MaterialTransactionsView({
         <>
           <div className="hidden md:block rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="scroll-modern overflow-x-auto">
-              <table className="w-full min-w-[960px] table-fixed border-collapse">
+              <table className="w-full min-w-[920px] table-fixed border-collapse">
                 <colgroup>
                   <col className="w-56" />
                   <col className="w-28" />
-                  <col className="w-44" />
+                  <col className="w-36" />
                   <col className="w-28" />
                   <col className="w-24" />
-                  <col />
+                  <col className="w-40" />
                   {canEdit && <col className="w-32" />}
                 </colgroup>
                 <thead>
@@ -1025,7 +1045,7 @@ export function MaterialTransactionsView({
                     </th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Saat Ini</th>
                     <th className="py-3 px-3 text-center">UoM</th>
-                    <th className="py-3 px-3 text-center">Keterangan</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Keterangan</th>
                     {canEdit && <th className="py-3 px-3 text-center">Aksi</th>}
                   </tr>
                 </thead>
@@ -1051,15 +1071,8 @@ export function MaterialTransactionsView({
                       <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-ink-soft">
                         {log.materialUnit || '-'}
                       </td>
-                      <td className="py-3 px-3 text-left">
-                        {type === 'MASUK' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/60">
-                            <Check className="w-3 h-3" aria-hidden="true" />
-                            Berhasil ditambahkan
-                          </span>
-                        ) : (
-                          renderDetail(log)
-                        )}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        {renderKeteranganPopupButton(log)}
                       </td>
                       {canEdit && <td className="py-3 px-3">{renderActions(log, 'center')}</td>}
                     </tr>
@@ -1082,7 +1095,7 @@ export function MaterialTransactionsView({
                   </p>
                 </div>
                 {renderMaterialSummaryLines(log)}
-                {renderDetail(log)}
+                {renderKeteranganPopupButton(log, true)}
                 {canEdit && renderActions(log, 'stretch')}
               </article>
             ))}
@@ -1105,7 +1118,88 @@ export function MaterialTransactionsView({
         </>
       )}
 
-      <MaterialInfoModal material={infoMaterial} onClose={() => setInfoMaterial(null)} />
+      {detailLog && (
+        <Modal
+          labelledBy="log-keterangan-detail-title"
+          onClose={() => setDetailLog(null)}
+          maxWidth="max-w-md"
+          layer="z-50"
+        >
+          <ModalHeader
+            id="log-keterangan-detail-title"
+            title={
+              detailLog.type === 'KELUAR'
+                ? 'Detail Keterangan Material Keluar'
+                : 'Detail Keterangan Material Masuk'
+            }
+            subtitle={`Tanggal: ${formatDate(getLogDate(detailLog))}`}
+            onClose={() => setDetailLog(null)}
+          />
+          <div className="scroll-modern px-5 pb-4 space-y-3 overflow-y-auto text-xs">
+            <MaterialSummary qcode={detailLog.materialqcode} name={detailLog.materialName} />
+
+            {detailMaterial?.description && (
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/50 px-3.5 py-2.5">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Deskripsi Material
+                </p>
+                <p className="mt-0.5 text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+                  {detailMaterial.description}
+                </p>
+              </div>
+            )}
+
+            <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                  {detailLog.type === 'KELUAR' ? 'Pengambil' : 'Sumber'}
+                </dt>
+                <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                  {detailLog.party || '-'}
+                </dd>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                  {detailLog.type === 'KELUAR' ? 'Area Penggunaan' : 'PIC'}
+                </dt>
+                <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                  {detailLog.pic || '-'}
+                </dd>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Penggunaan</dt>
+                <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                  {detailUsageText || '-'}
+                </dd>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perhitungan Stok</dt>
+                <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
+                  {formatStockOperation(
+                    detailLog.type,
+                    Number(detailLog.stockBefore) || 0,
+                    Number(detailLog.quantity) || 0,
+                    detailLog.materialUnit
+                  )}{' '}
+                  = {fmt(detailLog.stockAfter)} {detailLog.materialUnit}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDetailLog(null)}
+              className="h-9 px-4 rounded-lg text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 shadow-sm transition cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        </Modal>
+      )}
 
       <PageInfoModal
         variant={infoOpen ? type : null}
@@ -1371,6 +1465,10 @@ export function MaterialTransactionsView({
                 { label: 'Jumlah', value: `${cfg.sign}${fmt(deleting.quantity)} ${deleting.materialUnit}` },
                 { label: cfg.partyLabel, value: deleting.party || '-' },
                 { label: cfg.picLabel, value: deleting.pic || '-' },
+                {
+                  label: 'Penggunaan',
+                  value: (deleting.type === 'MASUK' ? (deleting.notes || '').trim() : cleanNotes(deleting)) || '-',
+                },
               ].map((row) => (
                 <div key={row.label} className="px-3.5 py-2 flex items-start justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 shrink-0">{row.label}</dt>

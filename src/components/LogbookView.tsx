@@ -54,10 +54,29 @@ const formatDateOnly = (dateKey: string): string => {
   });
 };
 
+/** Mengambil teks penggunaan / keterangan bersih tanpa tag Tanggal Keluar */
+const getUsageText = (log: StockLog): string => {
+  const raw = (log.notes || '')
+    .replace(EXIT_DATE_RE, '')
+    .replace(/^[\s·|]+|[\s·|]+$/g, '')
+    .trim();
+  return raw;
+};
+
 /** Menentukan keterangan ringkas: Masuk / Keluar / Habis */
 const getKeteranganStatus = (log: StockLog): KeteranganStatus => {
   if (Number(log.stockAfter) <= 0) return 'Habis';
   return log.type === 'MASUK' ? 'Masuk' : 'Keluar';
+};
+
+/** Menulis ekspresi perubahan stok dalam bentuk operasi penjumlahan/pengurangan */
+const formatStockCalculation = (log: StockLog): string => {
+  const before = Number(log.stockBefore) || 0;
+  const qty = Number(log.quantity) || 0;
+  const after = Number(log.stockAfter) || 0;
+  const op = log.type === 'MASUK' ? '+' : '-';
+  const unit = log.materialUnit ? ` ${log.materialUnit}` : '';
+  return `${formatNumber(before)} ${op} ${formatNumber(qty)} = ${formatNumber(after)}${unit}`;
 };
 
 function KeteranganBadge({ status }: { status: KeteranganStatus }) {
@@ -143,6 +162,7 @@ export function LogbookView({
           log.party,
           log.pic,
           keterangan,
+          getUsageText(log),
         ]
           .filter(Boolean)
           .some((field) => String(field).toLowerCase().includes(q));
@@ -214,14 +234,14 @@ export function LogbookView({
   const totalMasuk = filteredLogs.filter((l) => l.type === 'MASUK').length;
   const totalKeluar = filteredLogs.filter((l) => l.type === 'KELUAR').length;
 
-  /** Tombol pop-up ringkas untuk melihat Sumber (Masuk) atau Pemohon (Keluar) */
+  /** Tombol pop-up ringkas untuk melihat Sumber / Pemohon & Penggunaan */
   const renderPartyPopupButton = (log: StockLog, fullWidth = false) => {
     const isMasuk = log.type === 'MASUK';
     return (
       <button
         type="button"
         onClick={() => setDetailLog(log)}
-        title={`Klik untuk melihat detail ${isMasuk ? 'sumber & PIC' : 'pemohon & area'}`}
+        title={`Klik untuk melihat detail ${isMasuk ? 'sumber, PIC & penggunaan' : 'pemohon, area & penggunaan'}`}
         className={`inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
           fullWidth ? 'w-full' : ''
         } ${
@@ -242,6 +262,8 @@ export function LogbookView({
       ''
     : '';
 
+  const detailUsage = detailLog ? getUsageText(detailLog) : '';
+
   return (
     <div className="space-y-4">
       {/* Filter Controls Card */}
@@ -257,7 +279,7 @@ export function LogbookView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari QCODE, nama material, sumber/pemohon, atau PIC..."
+              placeholder="Cari QCODE, nama material, sumber/pemohon, PIC, atau penggunaan..."
               aria-label="Cari logbook"
               className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl border border-line bg-surface-2 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand/30"
             />
@@ -575,7 +597,7 @@ export function LogbookView({
         </>
       )}
 
-      {/* Pop-up Detail Sumber / Pemohon */}
+      {/* Pop-up Detail Sumber / Pemohon & Penggunaan */}
       {detailLog && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
@@ -645,7 +667,7 @@ export function LogbookView({
                 )}
               </div>
 
-              {/* Detail Sumber / Pemohon & PIC */}
+              {/* Detail Sumber / Pemohon, PIC & Penggunaan */}
               <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
                 <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 shrink-0">
@@ -666,13 +688,17 @@ export function LogbookView({
                   </dd>
                 </div>
 
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Penggunaan</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                    {detailUsage || '-'}
+                  </dd>
+                </div>
+
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perubahan Stok</dt>
-                  <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                    {formatNumber(detailLog.stockBefore)} → {formatNumber(detailLog.stockAfter)}{' '}
-                    <span className="font-sans font-normal text-slate-500 dark:text-slate-400">
-                      {detailLog.materialUnit}
-                    </span>
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perhitungan Stok</dt>
+                  <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
+                    {formatStockCalculation(detailLog)}
                   </dd>
                 </div>
 
