@@ -261,6 +261,8 @@ export function MaterialTransactionsView({
   onNavigateToMaster,
 }: MaterialTransactionsViewProps) {
   const cfg = TYPE_CONFIG[type];
+  // Istilah stok: Stok Awal -> Stok Ditambah/Dikeluarkan -> Stok Akhir
+  const addedLabel = type === 'MASUK' ? 'Stok Ditambah' : 'Stok Dikeluarkan';
   // Pada Material Masuk, Sumber dan PIC dikunci (tidak bisa diubah dari form edit).
   const partyPicLocked = type === 'MASUK';
   // Pada Material Keluar, QCODE dan Nama Material dikunci.
@@ -360,10 +362,10 @@ export function MaterialTransactionsView({
       cfg.dateLabel,
       'QCODE',
       'Nama Material',
-      'Jumlah',
-      'Satuan',
       'Stok Awal',
+      addedLabel,
       'Stok Akhir',
+      'Satuan',
       cfg.partyLabel,
       cfg.picLabel,
       'Penggunaan / Keterangan',
@@ -378,10 +380,10 @@ export function MaterialTransactionsView({
           getLogDate(log) || '-',
           log.materialqcode,
           log.materialName,
-          `${cfg.sign}${log.quantity}`,
-          log.materialUnit,
           log.stockBefore,
+          `${cfg.sign}${log.quantity}`,
           log.stockAfter,
+          log.materialUnit,
           log.party || '-',
           log.pic || '-',
           notes || '-',
@@ -424,8 +426,9 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
             <td>${escapeHtml(formatDate(getLogDate(log)))}</td>
             <td style="font-family:monospace;">${escapeHtml(log.materialqcode)}</td>
             <td>${escapeHtml(log.materialName)}</td>
-            <td style="text-align:right;font-weight:700;">${cfg.sign}${fmt(log.quantity)} ${escapeHtml(log.materialUnit)}</td>
-            <td style="text-align:center;">${fmt(log.stockBefore)} → ${fmt(log.stockAfter)}</td>
+            <td style="text-align:center;">${fmt(log.stockBefore)} ${escapeHtml(log.materialUnit)}</td>
+            <td style="text-align:center;font-weight:700;">${cfg.sign}${fmt(log.quantity)} ${escapeHtml(log.materialUnit)}</td>
+            <td style="text-align:center;font-weight:700;">${fmt(log.stockAfter)} ${escapeHtml(log.materialUnit)}</td>
             <td>${escapeHtml(log.party || '-')}</td>
             <td>${escapeHtml(log.pic || '-')}</td>
             <td>${escapeHtml(notes || '-')}</td>
@@ -459,8 +462,9 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
               <th>Tanggal</th>
               <th>QCODE</th>
               <th>Material</th>
-              <th style="text-align:right;">Jumlah</th>
-              <th style="text-align:center;">Stok</th>
+              <th style="text-align:center;">Stok Awal</th>
+              <th style="text-align:center;">${escapeHtml(addedLabel)}</th>
+              <th style="text-align:center;">Stok Akhir</th>
               <th>${escapeHtml(cfg.partyLabel)}</th>
               <th>${escapeHtml(cfg.picLabel)}</th>
               <th>Penggunaan / Keterangan</th>
@@ -790,18 +794,17 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
   };
 
   const renderMaterialSummaryLines = (log: StockLog) => {
-    const takenLabel = type === 'KELUAR' ? 'Jumlah Diambil' : 'Jumlah Masuk';
     return (
       <div className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 border border-line py-2.5 text-center">
         <div className="px-2">
-          <span className="block text-[11px] text-ink-soft">Stok Terakhir</span>
+          <span className="block text-[11px] text-ink-soft">Stok Awal</span>
           <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
             {fmt(log.stockBefore)}{' '}
             <span className="font-sans text-[11px] font-normal text-ink-soft">{log.materialUnit}</span>
           </p>
         </div>
         <div className="px-2">
-          <span className="block text-[11px] text-ink-soft">{takenLabel}</span>
+          <span className="block text-[11px] text-ink-soft">{addedLabel}</span>
           <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${cfg.qtyText}`}>
             {cfg.sign}
             {fmt(log.quantity)}{' '}
@@ -809,7 +812,7 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
           </p>
         </div>
         <div className="px-2">
-          <span className="block text-[11px] text-ink-soft">Stok Saat Ini</span>
+          <span className="block text-[11px] text-ink-soft">Stok Akhir</span>
           <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ink">
             {fmt(log.stockAfter)}{' '}
             <span className="font-sans text-[11px] font-normal text-ink-soft">{log.materialUnit}</span>
@@ -1040,11 +1043,11 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
                     <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
-                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Terakhir</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Awal</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">
-                      {type === 'MASUK' ? 'Stok Masuk' : 'Stok Keluar'}
+                      {addedLabel}
                     </th>
-                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Saat Ini</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Stok Akhir</th>
                     <th className="py-3 px-3 text-center">UoM</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Keterangan</th>
                     {canEdit && <th className="py-3 px-3 text-center">Aksi</th>}
@@ -1177,15 +1180,30 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
               </div>
 
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perhitungan Stok</dt>
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Awal</dt>
                 <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
-                  {formatStockOperation(
-                    detailLog.type,
-                    Number(detailLog.stockBefore) || 0,
-                    Number(detailLog.quantity) || 0,
-                    detailLog.materialUnit
-                  )}{' '}
-                  = {fmt(detailLog.stockAfter)} {detailLog.materialUnit}
+                  {fmt(detailLog.stockBefore)} {detailLog.materialUnit}
+                </dd>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                  {detailLog.type === 'KELUAR' ? 'Stok Dikeluarkan' : 'Stok Ditambah'}
+                </dt>
+                <dd
+                  className={`font-mono font-bold tabular-nums text-right ${
+                    TYPE_CONFIG[detailLog.type].qtyText
+                  }`}
+                >
+                  {TYPE_CONFIG[detailLog.type].sign}
+                  {fmt(detailLog.quantity)} {detailLog.materialUnit}
+                </dd>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Akhir</dt>
+                <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
+                  {fmt(detailLog.stockAfter)} {detailLog.materialUnit}
                 </dd>
               </div>
             </dl>
