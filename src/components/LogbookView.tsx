@@ -69,16 +69,6 @@ const getKeteranganStatus = (log: StockLog): KeteranganStatus => {
   return log.type === 'MASUK' ? 'Masuk' : 'Keluar';
 };
 
-/** Menulis ekspresi perubahan stok dalam bentuk operasi penjumlahan/pengurangan */
-const formatStockCalculation = (log: StockLog): string => {
-  const before = Number(log.stockBefore) || 0;
-  const qty = Number(log.quantity) || 0;
-  const after = Number(log.stockAfter) || 0;
-  const op = log.type === 'MASUK' ? '+' : '-';
-  const unit = log.materialUnit ? ` ${log.materialUnit}` : '';
-  return `${formatNumber(before)} ${op} ${formatNumber(qty)} = ${formatNumber(after)}${unit}`;
-};
-
 function KeteranganBadge({ status }: { status: KeteranganStatus }) {
   if (status === 'Habis') {
     return (
@@ -477,7 +467,9 @@ export function LogbookView({
                       </p>
                     </div>
                     <div className="px-2">
-                      <span className="block text-[11px] text-ink-soft">Jumlah</span>
+                      <span className="block text-[11px] text-ink-soft">
+                        {log.type === 'MASUK' ? 'Stok Ditambah' : 'Stok Dikeluarkan'}
+                      </span>
                       <p
                         className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
                           log.type === 'MASUK'
@@ -518,7 +510,7 @@ export function LogbookView({
                   <col className="w-28" />
                   <col />
                   <col className="w-28" />
-                  <col className="w-28" />
+                  <col className="w-36" />
                   <col className="w-28" />
                   <col className="w-40" />
                   <col className="w-28" />
@@ -528,8 +520,14 @@ export function LogbookView({
                     <th className="py-3 px-3 text-center whitespace-nowrap">Tanggal</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Jenis</th>
                     <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
-                    <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Awal</th>
+                    <th className="py-3 px-3 text-center leading-snug">
+                      {typeFilter === 'MASUK'
+                        ? 'Stok Ditambah'
+                        : typeFilter === 'KELUAR'
+                          ? 'Stok Dikeluarkan'
+                          : 'Stok Ditambah / Dikeluarkan'}
+                    </th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Akhir</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Sumber / Pemohon</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Keterangan</th>
@@ -558,6 +556,10 @@ export function LogbookView({
                             {log.materialName || '-'}
                           </p>
                         </td>
+                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold tabular-nums whitespace-nowrap text-ink-soft">
+                          {formatNumber(log.stockBefore)}{' '}
+                          <span className="font-sans font-normal">{log.materialUnit}</span>
+                        </td>
                         <td
                           className={`py-3 px-3 text-center font-mono font-bold tabular-nums whitespace-nowrap ${
                             log.type === 'MASUK'
@@ -570,10 +572,6 @@ export function LogbookView({
                           <span className="font-sans text-xs font-normal text-ink-soft">
                             {log.materialUnit}
                           </span>
-                        </td>
-                        <td className="py-3 px-3 text-center font-mono text-xs font-semibold tabular-nums whitespace-nowrap text-ink-soft">
-                          {formatNumber(log.stockBefore)}{' '}
-                          <span className="font-sans font-normal">{log.materialUnit}</span>
                         </td>
                         <td className="py-3 px-3 text-center font-mono text-sm font-bold tabular-nums whitespace-nowrap text-ink">
                           {formatNumber(log.stockAfter)}{' '}
@@ -696,9 +694,32 @@ export function LogbookView({
                 </div>
 
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Perhitungan Stok</dt>
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Awal</dt>
                   <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
-                    {formatStockCalculation(detailLog)}
+                    {formatNumber(detailLog.stockBefore)} {detailLog.materialUnit}
+                  </dd>
+                </div>
+
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                    {detailLog.type === 'MASUK' ? 'Stok Ditambah' : 'Stok Dikeluarkan'}
+                  </dt>
+                  <dd
+                    className={`font-mono font-bold tabular-nums text-right ${
+                      detailLog.type === 'MASUK'
+                        ? 'text-[#15803D] dark:text-[#4ADE80]'
+                        : 'text-[#C2410C] dark:text-[#FB923C]'
+                    }`}
+                  >
+                    {detailLog.type === 'MASUK' ? '+' : '-'}
+                    {formatNumber(detailLog.quantity)} {detailLog.materialUnit}
+                  </dd>
+                </div>
+
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Akhir</dt>
+                  <dd className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-right">
+                    {formatNumber(detailLog.stockAfter)} {detailLog.materialUnit}
                   </dd>
                 </div>
 
