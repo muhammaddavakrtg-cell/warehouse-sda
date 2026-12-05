@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -7,8 +7,6 @@ import {
   Boxes,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
-  MapPin,
   PackageCheck,
   XOctagon,
 } from 'lucide-react';
@@ -32,6 +30,143 @@ interface DashboardViewProps {
   onNavigateLogbook: () => void;
 }
 
+/* ------------------------------------------------------------------ */
+/* Pola kelas bersama (satu sumber agar tampilan konsisten)           */
+/* ------------------------------------------------------------------ */
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
+const PANEL = 'rounded-xl bg-surface border border-line overflow-hidden';
+const ROW = 'px-4 py-2.5 hover:bg-surface-2 transition-colors';
+const TEXT_LINK = `inline-flex items-center gap-1 h-8 px-1 text-xs font-semibold text-brand hover:underline whitespace-nowrap shrink-0 cursor-pointer rounded ${FOCUS_RING}`;
+
+/* ------------------------------------------------------------------ */
+/* Komponen kecil yang dipakai ulang                                  */
+/* ------------------------------------------------------------------ */
+type Tone = 'neutral' | 'warn' | 'danger';
+
+function KpiCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  tone = 'neutral',
+  onClick,
+}: {
+  label: string;
+  value: number;
+  caption: string;
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
+  tone?: Tone;
+  onClick: () => void;
+}) {
+  // Warna hanya muncul saat ada hal yang perlu perhatian
+  const valueTone = tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-out' : 'text-ink';
+  const iconTone = tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-out' : 'text-ink-soft';
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left p-4 rounded-xl bg-surface border border-line hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS_RING}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-ink-soft">{label}</span>
+        <Icon className={`w-4 h-4 shrink-0 ${iconTone}`} aria-hidden="true" />
+      </div>
+      <p
+        className={`mt-2 font-display text-2xl font-bold leading-none tabular-nums ${valueTone}`}
+      >
+        {formatNumber(value)}
+      </p>
+      <p className="mt-1.5 text-xs text-ink-soft truncate">{caption}</p>
+    </button>
+  );
+}
+
+function Panel({
+  label,
+  title,
+  count,
+  subtitle,
+  open,
+  onToggle,
+  actionLabel,
+  onAction,
+  children,
+}: {
+  label: string;
+  title: string;
+  count: number;
+  subtitle: string;
+  open: boolean;
+  onToggle: () => void;
+  actionLabel: string;
+  onAction: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={label} className={PANEL}>
+      <div
+        className={`flex items-center justify-between gap-3 px-4 py-3 ${
+          open ? 'border-b border-line' : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className={`flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer rounded-lg ${FOCUS_RING}`}
+        >
+          <ChevronDown
+            className={`w-4 h-4 shrink-0 text-ink-soft transition-transform duration-150 ${
+              open ? '' : '-rotate-90'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="min-w-0">
+            <span className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-ink truncate">{title}</h2>
+              <span className="px-1.5 py-0.5 rounded-md bg-surface-2 text-[11px] font-semibold text-ink-soft tabular-nums">
+                {formatNumber(count)}
+              </span>
+            </span>
+            <span className="block mt-0.5 text-xs text-ink-soft truncate">{subtitle}</span>
+          </span>
+        </button>
+
+        <button type="button" onClick={onAction} className={TEXT_LINK}>
+          <span>{actionLabel}</span>
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+      {open && children}
+    </section>
+  );
+}
+
+function EmptyState({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="px-4 py-8 text-center">
+      <span className="mx-auto w-10 h-10 rounded-full bg-surface-2 text-ink-soft flex items-center justify-center">
+        <Icon className="w-5 h-5" aria-hidden="true" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-ink">{title}</p>
+      <p className="mt-1 text-xs text-ink-soft max-w-xs mx-auto">{description}</p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Halaman Dashboard                                                  */
+/* ------------------------------------------------------------------ */
 export function DashboardView({
   materials,
   logs,
@@ -60,305 +195,172 @@ export function DashboardView({
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="space-y-5 animate-pulse" role="status" aria-label="Memuat dashboard">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-28 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151]"
-            />
+            <div key={i} className="h-[92px] rounded-xl bg-surface border border-line" />
           ))}
         </div>
-        <div className="h-72 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151]" />
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+          <div className="xl:col-span-3 h-64 rounded-xl bg-surface border border-line" />
+          <div className="xl:col-span-2 h-64 rounded-xl bg-surface border border-line" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Ringkasan KPI Gudang" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <button
-          type="button"
+    <div className="space-y-5">
+      <section
+        aria-label="Ringkasan KPI Gudang"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+      >
+        <KpiCard
+          label="Total Material"
+          value={totalMaterials}
+          caption="QCODE aktif terdaftar"
+          icon={Boxes}
           onClick={() => onNavigateMaterials('ALL')}
-          className="text-left p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] hover:border-[#1D4ED8] dark:hover:border-[#3B82F6] transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-[#334155] dark:text-[#D1D5DB]">
-              Total Material
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-[#3B82F6] flex items-center justify-center shrink-0">
-              <Boxes className="w-4.5 h-4.5" aria-hidden="true" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-display font-extrabold tabular-nums tracking-tight">
-            {formatNumber(totalMaterials)}
-          </p>
-          <p className="mt-1 text-xs text-[#334155] dark:text-[#D1D5DB]">QCODE aktif terdaftar</p>
-        </button>
-
-        <button
-          type="button"
+        />
+        <KpiCard
+          label="Perlu Restock"
+          value={lowStockItems.length}
+          caption="Di bawah batas minimum"
+          icon={AlertTriangle}
+          tone={lowStockItems.length > 0 ? 'warn' : 'neutral'}
           onClick={() => onNavigateMaterials('MENIPIS')}
-          className="text-left p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] hover:border-[#B45309] dark:hover:border-[#FBBF24] transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-[#334155] dark:text-[#D1D5DB]">
-              Perlu Restock
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#B45309] dark:bg-[#78350F] dark:text-[#FBBF24] flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4.5 h-4.5" aria-hidden="true" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-display font-extrabold tabular-nums tracking-tight text-[#B45309] dark:text-[#FBBF24]">
-            {formatNumber(lowStockItems.length)}
-          </p>
-          <p className="mt-1 text-xs text-[#334155] dark:text-[#D1D5DB]">Di bawah batas minimum</p>
-        </button>
-
-        <button
-          type="button"
+        />
+        <KpiCard
+          label="Stok Habis"
+          value={outOfStockItems.length}
+          caption="Stok 0 tersedia"
+          icon={XOctagon}
+          tone={outOfStockItems.length > 0 ? 'danger' : 'neutral'}
           onClick={() => onNavigateMaterials('HABIS')}
-          className="text-left p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] hover:border-[#B91C1C] dark:hover:border-[#F87171] transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-[#334155] dark:text-[#D1D5DB]">
-              Stok Habis
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#FEE2E2] text-[#B91C1C] dark:bg-[#7F1D1D] dark:text-[#F87171] flex items-center justify-center shrink-0">
-              <XOctagon className="w-4.5 h-4.5" aria-hidden="true" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-display font-extrabold tabular-nums tracking-tight text-[#B91C1C] dark:text-[#F87171]">
-            {formatNumber(outOfStockItems.length)}
-          </p>
-          <p className="mt-1 text-xs text-[#334155] dark:text-[#D1D5DB]">Stok 0 tersedia</p>
-        </button>
-
-        <button
-          type="button"
+        />
+        <KpiCard
+          label="Aktivitas Hari Ini"
+          value={todayLogs.length}
+          caption="Transaksi masuk & keluar"
+          icon={Activity}
           onClick={onNavigateLogbook}
-          className="text-left p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] hover:border-[#15803D] dark:hover:border-[#4ADE80] transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-[#334155] dark:text-[#D1D5DB]">
-              Aktivitas Hari Ini
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
-              <Activity className="w-4.5 h-4.5" aria-hidden="true" />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-display font-extrabold tabular-nums tracking-tight">
-            {formatNumber(todayLogs.length)}
-          </p>
-          <p className="mt-1 text-xs text-[#334155] dark:text-[#D1D5DB]">
-            Transaksi masuk & keluar
-          </p>
-        </button>
+        />
       </section>
 
-      <div className="space-y-6">
-       <div className="space-y-6">
-          <section
-            aria-label="Material Kritis"
-            className="rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] overflow-hidden"
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 items-start">
+        <div className="xl:col-span-3">
+          <Panel
+            label="Material Kritis"
+            title="Material Kritis"
+            count={criticalItems.length}
+            subtitle="Prioritas restock: stok habis dan di bawah batas minimum"
+            open={criticalOpen}
+            onToggle={() => setCriticalOpen((prev) => !prev)}
+            actionLabel="Lihat semua"
+            onAction={() => onNavigateMaterials('MENIPIS')}
           >
-            <div className="px-5 py-4 border-b border-[#CBD5E1] dark:border-[#374151] flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setCriticalOpen((prev) => !prev)}
-                aria-expanded={criticalOpen}
-                className="flex-1 flex items-center justify-between gap-3 text-left cursor-pointer group"
-              >
-                <div>
-                  <h2 className="font-display text-base sm:text-lg font-bold group-hover:text-[#1D4ED8] dark:group-hover:text-[#3B82F6] transition-colors">
-                    Daftar Material Kritis ({formatNumber(criticalItems.length)})
-                  </h2>
-                  <p className="text-xs text-[#334155] dark:text-[#D1D5DB] mt-0.5">
-                    Prioritas restock untuk item habis dan di bawah batas minimum
-                  </p>
-                </div>
-                <span className="w-8 h-8 rounded-lg border border-[#CBD5E1] dark:border-[#374151] flex items-center justify-center shrink-0">
-                  {criticalOpen ? (
-                    <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                  )}
-                </span>
-              </button>
-
-              <button
-              type="button"
-              onClick={() => onNavigateMaterials('MENIPIS')}
-              className="w-28 inline-flex items-center justify-end gap-1 text-xs font-bold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-            >
-              <span>Lihat Semua</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-            </div>
-
-            {criticalOpen && (
-              <>
-                {criticalItems.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D] dark:text-[#4ADE80] flex items-center justify-center">
-                      <PackageCheck className="w-6 h-6" aria-hidden="true" />
-                    </div>
-                    <p className="mt-3 font-display font-bold text-base">
-                      Semua Stok Dalam Kondisi Aman
-                    </p>
-                    <p className="mt-1 text-sm text-[#334155] dark:text-[#D1D5DB]">
-                      Tidak ada material yang habis atau berada di bawah batas minimum saat ini.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#CBD5E1] dark:divide-[#374151]">
-                    {criticalItems.map((item) => {
-                      const status = getStockStatus(item.currentStock, item.minStock);
-                      return (
-                        <div
-                          key={item.id}
-                          className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono text-xs font-semibold text-[#334155] dark:text-[#D1D5DB]">
-                                {item.qcode}
-                              </span>
-                              <span aria-hidden="true" className="text-[#CBD5E1] dark:text-[#374151]">
-                                ·
-                              </span>
-                              <span className="text-xs text-[#334155] dark:text-[#D1D5DB] inline-flex items-center gap-1">
-                                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                <span className="font-mono">{item.location}</span>
-                              </span>
-                              <span aria-hidden="true" className="text-[#CBD5E1] dark:text-[#374151]">
-                                ·
-                              </span>
-                              <span className="text-xs text-[#334155] dark:text-[#D1D5DB]">
-                                {item.category}
-                              </span>
-                            </div>
-                            <p className="mt-1 font-semibold text-sm sm:text-base truncate">
-                              {item.name}
-                            </p>
-                            <div className="mt-2 flex items-center gap-3 flex-wrap">
-                              <StockStatusBadge status={status} />
-                              <span className="text-xs sm:text-sm font-medium tabular-nums text-[#334155] dark:text-[#D1D5DB]">
-                                Tersedia:{' '}
-                                <strong className="text-[#0F172A] dark:text-[#F9FAFB]">
-                                  {formatNumber(item.currentStock)} {item.unit}
-                                </strong>{' '}
-                                / Min. {formatNumber(item.minStock)} {item.unit}
-                              </span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => onQuickTransaction('MASUK', item.id)}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#1D4ED8] text-white hover:bg-blue-800 dark:bg-[#3B82F6] dark:text-[#090D16] dark:hover:bg-blue-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            <ArrowDownLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Restock</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-
-          <section
-            aria-label="Aktivitas Terbaru"
-            className="rounded-2xl bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#374151] overflow-hidden"
-          >
-            <div className="px-5 py-4 border-b border-[#CBD5E1] dark:border-[#374151] flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setRecentLogsOpen((prev) => !prev)}
-                aria-expanded={recentLogsOpen}
-                className="flex-1 flex items-center justify-between gap-3 text-left cursor-pointer group"
-              >
-                <div>
-                  <h2 className="font-display text-base sm:text-lg font-bold group-hover:text-[#1D4ED8] dark:group-hover:text-[#3B82F6] transition-colors">
-                    Aktivitas Terbaru ({formatNumber(recentLogs.length)})
-                  </h2>
-                  <p className="text-xs text-[#334155] dark:text-[#D1D5DB] mt-0.5">
-                    6 pergerakan stok terakhir di gudang
-                  </p>
-                </div>
-                <span className="w-8 h-8 rounded-lg border border-[#CBD5E1] dark:border-[#374151] flex items-center justify-center shrink-0">
-                  {recentLogsOpen ? (
-                    <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                  )}
-                </span>
-              </button>
-
-              <button
-              type="button"
-              onClick={onNavigateLogbook}
-              className="w-28 inline-flex items-center justify-end gap-1 text-xs font-bold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-            >
-              <span>Logbook</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-            </div>
-
-            {recentLogsOpen && (
-              <>
-                {recentLogs.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#334155] dark:text-[#D1D5DB]">
-                    <CheckCircle2 className="w-8 h-8 mx-auto mb-2 opacity-60" aria-hidden="true" />
-                    Belum ada aktivitas transaksi tercatat.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#CBD5E1] dark:divide-[#374151]">
-                    {recentLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="p-4 flex items-start justify-between gap-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <TransactionBadge type={log.type} />
-                            <span className="font-mono text-xs tabular-nums text-[#334155] dark:text-[#D1D5DB]">
-                              {formatShortTime(log.createdAt)}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 font-semibold text-sm truncate">{log.materialName}</p>
-                          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#D1D5DB] truncate">
-                            {log.party} · {log.pic}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p
-                            className={`font-mono text-sm font-bold tabular-nums ${
-                              log.type === 'MASUK'
-                                ? 'text-[#15803D] dark:text-[#4ADE80]'
-                                : 'text-[#C2410C] dark:text-[#FB923C]'
-                            }`}
-                          >
-                            {log.type === 'MASUK' ? '+' : '-'}
-                            {formatNumber(log.quantity)} {log.materialUnit}
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-[#334155] dark:text-[#D1D5DB]">
-                            {formatNumber(log.stockBefore)} → {formatNumber(log.stockAfter)}
-                          </p>
-                        </div>
+            {criticalItems.length === 0 ? (
+              <EmptyState
+                icon={PackageCheck}
+                title="Semua stok dalam kondisi aman"
+                description="Tidak ada material yang habis atau di bawah batas minimum saat ini."
+              />
+            ) : (
+              <ul className="divide-y divide-line">
+                {criticalItems.map((item) => {
+                  const status = getStockStatus(item.currentStock, item.minStock);
+                  return (
+                    <li key={item.id} className={`${ROW} flex flex-wrap items-center gap-x-3 gap-y-2`}>
+                      <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
+                        <p className="text-sm font-medium text-ink truncate">{item.name}</p>
+                        <p className="mt-0.5 text-xs text-ink-soft truncate">
+                          <span className="font-mono">{item.qcode}</span>
+                          {item.location && item.location !== '-' && <> · {item.location}</>}
+                          {item.category && <> · {item.category}</>}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </>
+
+                      <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-3">
+                        <StockStatusBadge status={status} />
+                        <div className="text-right">
+                          <p className="font-mono text-sm font-semibold tabular-nums text-ink leading-tight">
+                            {formatNumber(item.currentStock)}{' '}
+                            <span className="text-xs font-normal text-ink-soft">{item.unit}</span>
+                          </p>
+                          <p className="text-[11px] text-ink-soft tabular-nums leading-tight">
+                            Min. {formatNumber(item.minStock)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onQuickTransaction('MASUK', item.id)}
+                          aria-label={`Restock ${item.name}`}
+                          className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border border-line text-brand hover:bg-brand-soft transition-colors whitespace-nowrap shrink-0 cursor-pointer ${FOCUS_RING}`}
+                        >
+                          <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Restock</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </section>
+          </Panel>
         </div>
 
-        
+        <div className="xl:col-span-2">
+          <Panel
+            label="Aktivitas Terbaru"
+            title="Aktivitas Terbaru"
+            count={recentLogs.length}
+            subtitle="Pergerakan stok terakhir di gudang"
+            open={recentLogsOpen}
+            onToggle={() => setRecentLogsOpen((prev) => !prev)}
+            actionLabel="Logbook"
+            onAction={onNavigateLogbook}
+          >
+            {recentLogs.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title="Belum ada aktivitas"
+                description="Transaksi masuk dan keluar yang tercatat akan tampil di sini."
+              />
+            ) : (
+              <ul className="divide-y divide-line">
+                {recentLogs.map((log) => {
+                  const meta = [formatShortTime(log.createdAt), log.party, log.pic]
+                    .filter((v) => v && v !== '-')
+                    .join(' · ');
+                  return (
+                    <li key={log.id} className={`${ROW} flex items-start justify-between gap-3`}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <TransactionBadge type={log.type} />
+                          <p className="text-sm font-medium text-ink truncate">{log.materialName}</p>
+                        </div>
+                        <p className="mt-0.5 text-xs text-ink-soft truncate">{meta}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p
+                          className={`font-mono text-sm font-semibold tabular-nums leading-tight ${
+                            log.type === 'MASUK' ? 'text-ok' : 'text-crit'
+                          }`}
+                        >
+                          {log.type === 'MASUK' ? '+' : '-'}
+                          {formatNumber(log.quantity)} {log.materialUnit}
+                        </p>
+                        <p className="font-mono text-[11px] tabular-nums text-ink-soft leading-tight">
+                          {formatNumber(log.stockBefore)} → {formatNumber(log.stockAfter)}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </div>
       </div>
     </div>
   );
