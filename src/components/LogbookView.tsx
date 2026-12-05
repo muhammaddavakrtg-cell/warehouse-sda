@@ -254,6 +254,21 @@ export function LogbookView({
 
   const detailUsage = detailLog ? getUsageText(detailLog) : '';
 
+  // Baris detail: Material Masuk menampilkan PIC lalu Sumber (tanpa Penggunaan);
+  // Material Keluar menampilkan Pemohon, Area Penggunaan, lalu Penggunaan.
+  const detailRows: { key: string; label: string; icon?: boolean; value: string }[] = !detailLog
+    ? []
+    : detailLog.type === 'MASUK'
+      ? [
+          { key: 'pic', label: 'PIC', icon: true, value: detailLog.pic || '-' },
+          { key: 'party', label: 'Sumber Material', value: detailLog.party || '-' },
+        ]
+      : [
+          { key: 'party', label: 'Pemohon / Pengambil', value: detailLog.party || '-' },
+          { key: 'pic', label: 'Area Penggunaan / PIC', icon: true, value: detailLog.pic || '-' },
+          { key: 'usage', label: 'Penggunaan', value: detailUsage || '-' },
+        ];
+
   return (
     <div className="space-y-4">
       {/* Filter Controls Card */}
@@ -506,8 +521,8 @@ export function LogbookView({
             <div className="scroll-modern overflow-x-auto">
               <table className="w-full min-w-[920px] table-fixed border-collapse">
                 <colgroup>
-                  <col className="w-32" />
                   <col className="w-28" />
+                  <col className="w-32" />
                   <col />
                   <col className="w-28" />
                   <col className="w-36" />
@@ -517,8 +532,8 @@ export function LogbookView({
                 </colgroup>
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-xs font-semibold text-ink-soft divide-x divide-line/40">
-                    <th className="py-3 px-3 text-center whitespace-nowrap">Tanggal</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Jenis</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Tanggal</th>
                     <th className="py-3 px-3 text-center">QCODE / Nama Material</th>
                     <th className="py-3 px-3 text-center whitespace-nowrap">Stok Awal</th>
                     <th className="py-3 px-3 text-center leading-snug">
@@ -542,11 +557,11 @@ export function LogbookView({
                         key={log.id}
                         className="align-middle hover:bg-surface-2 transition-colors divide-x divide-line/40"
                       >
-                        <td className="py-3 px-3 text-center text-xs font-medium tabular-nums whitespace-nowrap text-ink-soft">
-                          {formatDateOnly(dateKey)}
-                        </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <TransactionBadge type={log.type} />
+                        </td>
+                        <td className="py-3 px-3 text-center text-xs font-medium tabular-nums whitespace-nowrap text-ink-soft">
+                          {formatDateOnly(dateKey)}
                         </td>
                         <td className="py-3 px-3 text-left">
                           <p className="font-mono text-sm font-bold text-ink">
@@ -667,31 +682,20 @@ export function LogbookView({
 
               {/* Detail Sumber / Pemohon, PIC & Penggunaan */}
               <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
-                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">
-                    {detailLog.type === 'MASUK' ? 'Sumber Material' : 'Pemohon / Pengambil'}
-                  </dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
-                    {detailLog.party || '-'}
-                  </dd>
-                </div>
-
-                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400 shrink-0 inline-flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{detailLog.type === 'MASUK' ? 'PIC' : 'Area Penggunaan / PIC'}</span>
-                  </dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
-                    {detailLog.pic || '-'}
-                  </dd>
-                </div>
-
-                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Penggunaan</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
-                    {detailUsage || '-'}
-                  </dd>
-                </div>
+                {detailRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="px-3.5 py-2.5 flex items-start justify-between gap-4"
+                  >
+                    <dt className="text-slate-500 dark:text-slate-400 shrink-0 inline-flex items-center gap-1">
+                      {row.icon && <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+                      <span>{row.label}</span>
+                    </dt>
+                    <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
 
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Awal</dt>
