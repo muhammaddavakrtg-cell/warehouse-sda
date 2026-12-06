@@ -50,6 +50,32 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: ReactNode }[] = [
 
 const FALLBACK_DOMAIN = 'gudang.local';
 
+// Pesan dari validasi aplikasi sendiri (sudah berbahasa Indonesia, tampil apa adanya)
+class FormError extends Error {}
+
+const CONFIG_ERROR_MESSAGE = 'Layanan masuk belum siap. Silakan hubungi administrator sistem.';
+
+// Mengubah pesan teknis dari server menjadi kalimat singkat yang mudah dipahami
+const friendlyAuthError = (raw?: string): string => {
+  const msg = (raw || '').toLowerCase();
+  if (msg.includes('invalid login credentials')) return 'Username atau password salah.';
+  if (msg.includes('email not confirmed'))
+    return 'Akun belum diaktivasi. Buka email Anda lalu klik tautan aktivasinya.';
+  if (
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('load failed')
+  )
+    return 'Koneksi bermasalah. Periksa internet Anda lalu coba lagi.';
+  if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('security purposes'))
+    return 'Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.';
+  if (msg.includes('timeout') || msg.includes('503') || msg.includes('504') || msg.includes('500'))
+    return 'Server sedang bermasalah. Silakan coba lagi beberapa saat lagi.';
+  if (msg.includes('password should be') || msg.includes('weak password'))
+    return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+  return 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+};
+
 // Penanda perangkat/browser yang pernah berhasil masuk (untuk sapaan "Selamat datang kembali")
 const VISITED_KEY = 'gudang-pernah-masuk';
 
@@ -115,11 +141,56 @@ const ALLOWED_EMAIL_DOMAINS = [
 ];
 
 const INPUT_CLASS =
-  'w-full h-11 lg:h-11 2xl:h-14 px-3.5 rounded-xl text-[15px] lg:text-[15px] 2xl:text-[17px] border border-slate-400 dark:border-slate-500 bg-surface text-ink placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand';
-const LABEL_CLASS =
-  'block text-sm lg:text-sm 2xl:text-base font-semibold mb-1.5 lg:mb-1.5 2xl:mb-2 text-ink';
+  'w-full h-11 px-3.5 rounded-xl text-base sm:text-[15px] border border-line bg-surface text-ink placeholder:text-ink-soft/70 transition-colors focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand disabled:opacity-60';
+const LABEL_CLASS = 'block text-sm font-medium mb-1.5 text-ink';
 const PRIMARY_BTN_CLASS =
-  'w-full h-11 lg:h-11 2xl:h-14 px-4 rounded-xl text-[15px] lg:text-[15px] 2xl:text-[17px] font-bold bg-brand text-brand-ink hover:brightness-110 disabled:opacity-60 transition cursor-pointer';
+  'w-full h-11 px-4 rounded-xl text-[15px] font-semibold bg-brand text-brand-ink inline-flex items-center justify-center gap-2 hover:brightness-110 active:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+const TEXT_BTN_CLASS =
+  'text-sm font-semibold text-brand hover:underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
+const BACK_BTN_CLASS =
+  'w-full min-h-[40px] text-sm font-medium text-ink-soft hover:text-ink cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
+
+const Spinner = () => (
+  <svg
+    className="animate-spin"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+
+const NOTICE_TONES = {
+  warn: 'bg-warn-soft text-warn border-warn/30',
+  error: 'bg-out-soft text-out border-out/30',
+  ok: 'bg-ok-soft text-ok border-ok/30',
+} as const;
+
+function Notice({
+  tone,
+  id,
+  role,
+  children,
+}: {
+  tone: keyof typeof NOTICE_TONES;
+  id?: string;
+  role: 'alert' | 'status';
+  children: ReactNode;
+}) {
+  return (
+    <div
+      id={id}
+      role={role}
+      className={`mb-4 px-3.5 py-2.5 rounded-xl text-sm font-medium leading-snug border ${NOTICE_TONES[tone]}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 const EyeIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -161,7 +232,8 @@ function PasswordInput({ id, value, onChange, placeholder, autoComplete, minLeng
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={`${INPUT_CLASS} pr-12`}
+        enterKeyHint={autoComplete === 'current-password' ? 'go' : 'next'}
+        className={`${INPUT_CLASS} pr-11`}
       />
       <button
         type="button"
@@ -169,7 +241,7 @@ function PasswordInput({ id, value, onChange, placeholder, autoComplete, minLeng
         aria-label={label}
         aria-pressed={visible}
         title={label}
-        className="absolute inset-y-0 right-0 flex items-center px-4 text-ink-soft hover:text-ink cursor-pointer"
+        className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-ink-soft hover:text-ink cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         {visible ? <EyeOffIcon /> : <EyeIcon />}
       </button>
@@ -235,7 +307,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
   const resolveEmailByUsername = async (rawUsername: string): Promise<string> => {
     const clean = rawUsername.trim().toLowerCase();
     if (!clean) {
-      throw new Error('Username wajib diisi.');
+      throw new FormError('Username wajib diisi.');
     }
 
     if (clean.includes('@')) {
@@ -257,13 +329,15 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
     setInfoMsg('');
 
     if (!supabase || !isSupabaseConfigured) {
-      setErrorMsg(
-        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur sebagai Config lalu di-redeploy.'
+      console.error(
+        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur lalu di-redeploy.'
       );
+      setErrorMsg(CONFIG_ERROR_MESSAGE);
       return;
     }
 
@@ -279,9 +353,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
       });
       if (error) {
         setErrorMsg(
-          error.message === 'Invalid login credentials'
-            ? 'Username atau password salah.'
-            : error.message
+          friendlyAuthError(error.message)
         );
       } else {
         // Cek apakah level akun sesuai dengan tab yang dipilih
@@ -309,7 +381,10 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         }
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Gagal menghubungi server autentikasi.');
+      console.error(err);
+      setErrorMsg(
+        err instanceof FormError ? err.message : friendlyAuthError(err?.message)
+      );
     } finally {
       setIsSubmitting(false);
       onLoginGuard?.(false);
@@ -318,13 +393,15 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
+    if (isRegistering) return;
     setErrorMsg('');
     setInfoMsg('');
 
     if (!supabase || !isSupabaseConfigured) {
-      setErrorMsg(
-        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur sebagai Config lalu di-redeploy.'
+      console.error(
+        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur lalu di-redeploy.'
       );
+      setErrorMsg(CONFIG_ERROR_MESSAGE);
       return;
     }
 
@@ -387,7 +464,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         setErrorMsg(
           error.message.toLowerCase().includes('already registered')
             ? 'Email ini sudah terdaftar. Silakan masuk atau gunakan Lupa password.'
-            : error.message
+            : friendlyAuthError(error.message)
         );
         return;
       }
@@ -410,7 +487,8 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         `Pendaftaran berhasil. Kami mengirim tautan aktivasi ke ${cleanEmail}. Buka email tersebut (cek juga folder Spam), klik tautan aktivasinya, lalu masuk di sini.`
       );
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Terjadi kesalahan saat mendaftar.');
+      console.error(err);
+      setErrorMsg(friendlyAuthError(err?.message));
     } finally {
       setIsRegistering(false);
     }
@@ -418,13 +496,15 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
 
   const handleForgotPassword = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSendingReset) return;
     setErrorMsg('');
     setInfoMsg('');
 
     if (!supabase || !isSupabaseConfigured) {
-      setErrorMsg(
-        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur sebagai Config lalu di-redeploy.'
+      console.error(
+        'Konfigurasi Supabase belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY sudah diatur lalu di-redeploy.'
       );
+      setErrorMsg(CONFIG_ERROR_MESSAGE);
       return;
     }
 
@@ -441,7 +521,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
       });
 
       if (error) {
-        setErrorMsg(error.message || 'Gagal mengirim email reset password.');
+        setErrorMsg(friendlyAuthError(error.message));
       } else {
         setInfoMsg(
           `Tautan reset password telah dikirim ke ${emailClean}. Silakan periksa kotak masuk atau folder Spam.`
@@ -471,32 +551,40 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
         : 'Reset password melalui email terdaftar';
 
   const tabClass = (active: boolean) =>
-    `min-h-[40px] lg:min-h-[42px] 2xl:min-h-[52px] py-2 lg:py-2 2xl:py-3 rounded-lg text-sm lg:text-sm 2xl:text-base font-semibold transition cursor-pointer ${
+    `min-h-[38px] rounded-lg text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
       active
-        ? 'bg-surface text-ink shadow-sm dark:bg-white dark:text-slate-900'
-        : 'text-ink-soft hover:text-ink dark:text-slate-300 dark:hover:text-white'
+        ? 'bg-surface text-ink shadow-sm border border-line'
+        : 'text-ink-soft hover:text-ink border border-transparent'
     }`;
 
+  const describedBy = errorMsg ? 'auth-error' : undefined;
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-surface-2 text-ink">
-      <section className="lg:flex-[1.1] bg-[#1B3A8F] dark:bg-[#0F1F4D] text-white px-4 py-3 lg:p-10 2xl:p-14 flex flex-col lg:justify-between gap-8">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <BrandLogo className="w-9 h-9 sm:w-14 sm:h-14 shrink-0" />
-          <span className="font-display text-sm sm:text-xl lg:text-xl 2xl:text-2xl font-extrabold leading-none whitespace-nowrap">
-            Inventory Material SD Plant
+    <div
+      className="min-h-screen flex flex-col lg:flex-row bg-surface-2 text-ink"
+      style={{ minHeight: '100dvh' }}
+    >
+      {/* Panel identitas: hanya laptop dan desktop, dibuat tenang dan ringkas */}
+      <aside className="hidden lg:flex lg:w-[42%] xl:w-1/2 lg:max-w-[680px] flex-col justify-between bg-[#1B3A8F] dark:bg-[#0F1F4D] text-white p-10 xl:p-14">
+        <div className="flex items-center gap-3">
+          <BrandLogo className="w-11 h-11 shrink-0" />
+          <span className="font-display text-lg font-bold leading-tight">
+            Inventory Material
+            <br />
+            SD Plant
           </span>
         </div>
 
-        <div className="hidden lg:block">
-          <h1 className="font-display lg:text-[38px] 2xl:text-[54px] leading-[1.1] font-extrabold tracking-tight max-w-xl">
+        <div>
+          <h1 className="font-display text-3xl xl:text-4xl font-bold leading-tight tracking-tight max-w-md">
             Stok gudang terbaca dalam satu layar.
           </h1>
-          <ul className="mt-9 lg:mt-7 2xl:mt-9 space-y-4 lg:space-y-3 2xl:space-y-4 text-xl lg:text-base 2xl:text-xl font-medium">
+          <ul className="mt-6 space-y-3 text-sm xl:text-base text-blue-50">
             {BENEFITS.map((text) => (
-              <li key={text} className="flex items-center gap-3">
+              <li key={text} className="flex items-start gap-3">
                 <svg
-                  width="24"
-                  height="24"
+                  width="18"
+                  height="18"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -504,7 +592,7 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
-                  className="shrink-0"
+                  className="shrink-0 mt-0.5"
                 >
                   <path d="M5 12l5 5L20 7" />
                 </svg>
@@ -514,16 +602,22 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
           </ul>
         </div>
 
-        <p className="hidden lg:block text-base lg:text-sm 2xl:text-base text-blue-100">Khusus karyawan SD Plant</p>
-      </section>
+        <p className="text-sm text-blue-100">Khusus karyawan SD Plant</p>
+      </aside>
 
-      <section className="flex-1 flex items-center justify-center px-4 py-5 sm:p-10 lg:p-8 2xl:p-12">
-        <div className="w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[400px] 2xl:max-w-[460px]">
-        <div className="flex justify-end mb-4">
+      <main className="flex-1 flex flex-col px-4 py-4 sm:px-8 sm:py-6">
+        <div className="flex items-center justify-between lg:justify-end">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <BrandLogo className="w-8 h-8 shrink-0" />
+            <span className="font-display text-sm font-bold leading-tight">
+              Inventory Material SD Plant
+            </span>
+          </div>
+
           <div
             role="group"
             aria-label="Pilihan tema"
-            className="inline-flex p-0.5 rounded-xl bg-[#DCE3EE] dark:bg-slate-800 border border-line"
+            className="inline-flex p-0.5 rounded-xl bg-surface border border-line shrink-0"
           >
             {THEME_OPTIONS.map((opt) => (
               <button
@@ -533,10 +627,10 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
                 aria-pressed={themeMode === opt.value}
                 aria-label={opt.label}
                 title={opt.label}
-                className={`flex items-center justify-center w-8 h-7 rounded-lg transition cursor-pointer ${
+                className={`flex items-center justify-center w-9 h-8 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   themeMode === opt.value
-                    ? 'bg-surface text-ink shadow-sm dark:bg-white dark:text-slate-900'
-                    : 'text-ink-soft hover:text-ink dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-surface-2 text-ink'
+                    : 'text-ink-soft hover:text-ink'
                 }`}
               >
                 {opt.icon}
@@ -545,274 +639,301 @@ export function LoginView({ themeMode, onThemeModeChange, onLoginGuard }: LoginV
           </div>
         </div>
 
-        <div className="mb-4 lg:mb-5 2xl:mb-6">
-          <h2 className="font-display text-2xl lg:text-[28px] 2xl:text-[34px] font-extrabold tracking-tight">{heading}</h2>
-          <p className="mt-1 text-sm lg:text-[15px] 2xl:text-[17px] text-ink-soft">{subtitle}</p>
-        </div>
-
-        {(!supabase || !isSupabaseConfigured) && (
-          <div
-            role="alert"
-            className="mb-3 p-3 rounded-xl text-sm font-semibold bg-warn-soft text-warn border border-warn/30"
-          >
-            Variabel <strong>VITE_SUPABASE_URL</strong> dan <strong>VITE_SUPABASE_ANON_KEY</strong>{' '}
-            belum terbaca pada build ini.
-          </div>
-        )}
-
-        {errorMsg && (
-          <div
-            role="alert"
-            className="mb-3 p-3 rounded-xl text-sm font-semibold bg-out-soft text-out border border-out/30"
-          >
-            {errorMsg}
-          </div>
-        )}
-
-        {infoMsg && (
-          <div
-            role="status"
-            className="mb-3 p-3 rounded-xl text-sm font-semibold bg-ok-soft text-ok border border-ok/30"
-          >
-            {infoMsg}
-          </div>
-        )}
-
-        {mode === 'login' && (
-          <div className="grid grid-cols-2 gap-1 p-1 mb-4 lg:mb-4 2xl:mb-5 rounded-xl bg-[#DCE3EE] dark:bg-slate-800 border border-line">
-            <button
-              type="button"
-              onClick={() => switchGroup('staff')}
-              className={tabClass(group === 'staff')}
-            >
-              Admin & Staf
-            </button>
-            <button
-              type="button"
-              onClick={() => switchGroup('employee')}
-              className={tabClass(group === 'employee')}
-            >
-              Karyawan
-            </button>
-          </div>
-        )}
-
-        {mode === 'login' && (
-          <form onSubmit={handleLogin} className="space-y-3 lg:space-y-3.5 2xl:space-y-4">
-            <div>
-              <label htmlFor="login-username" className={LABEL_CLASS}>
-                Username / E-mail
-              </label>
-              <input
-                id="login-username"
-                type="text"
-                required
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Masukkan username atau e-mail Anda"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="login-password"
-                  className="block text-sm font-semibold text-ink"
-                >
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => goToMode('forgot')}
-                  className="text-sm font-semibold text-brand hover:underline cursor-pointer"
-                >
-                  Lupa password?
-                </button>
+        {/* Di HP form berada di atas agar tidak tertutup keyboard; di layar lebih besar dipusatkan */}
+        <div className="flex-1 flex flex-col justify-start sm:justify-center py-5 sm:py-8">
+          <div className="w-full max-w-[400px] mx-auto">
+            <div className="rounded-2xl bg-surface border border-line p-5 sm:p-7 shadow-sm">
+              <div className="mb-5">
+                <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">{heading}</h2>
+                <p className="mt-1 text-sm text-ink-soft">{subtitle}</p>
               </div>
-              <PasswordInput
-                id="login-password"
-                autoComplete="current-password"
-                value={password}
-                onChange={setPassword}
-                placeholder="••••••••"
-              />
+
+              {(!supabase || !isSupabaseConfigured) && (
+                <Notice tone="warn" role="alert">
+                  {CONFIG_ERROR_MESSAGE}
+                </Notice>
+              )}
+              {errorMsg && (
+                <Notice tone="error" role="alert" id="auth-error">
+                  {errorMsg}
+                </Notice>
+              )}
+              {infoMsg && (
+                <Notice tone="ok" role="status">
+                  {infoMsg}
+                </Notice>
+              )}
+
+              {mode === 'login' && (
+                <div
+                  role="tablist"
+                  aria-label="Jenis akun"
+                  className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-surface-2 border border-line"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={group === 'staff'}
+                    onClick={() => switchGroup('staff')}
+                    className={tabClass(group === 'staff')}
+                  >
+                    Admin & Staf
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={group === 'employee'}
+                    onClick={() => switchGroup('employee')}
+                    className={tabClass(group === 'employee')}
+                  >
+                    Karyawan
+                  </button>
+                </div>
+              )}
+
+              {mode === 'login' && (
+                <form onSubmit={handleLogin} className="space-y-3.5">
+                  <div>
+                    <label htmlFor="login-username" className={LABEL_CLASS}>
+                      Username / E-mail
+                    </label>
+                    <input
+                      id="login-username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      readOnly={isSubmitting}
+                      aria-describedby={describedBy}
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Masukkan username atau e-mail"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="login-password" className="block text-sm font-medium text-ink">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => goToMode('forgot')}
+                        className={TEXT_BTN_CLASS}
+                      >
+                        Lupa password?
+                      </button>
+                    </div>
+                    <PasswordInput
+                      id="login-password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={setPassword}
+                      placeholder="Masukkan password"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !supabase || !isSupabaseConfigured}
+                    aria-busy={isSubmitting}
+                    className={`${PRIMARY_BTN_CLASS} !mt-5`}
+                  >
+                    {isSubmitting && <Spinner />}
+                    {isSubmitting ? 'Memproses...' : 'Masuk'}
+                  </button>
+
+                  <p className="text-center text-sm text-ink-soft">
+                    Belum punya akun?{' '}
+                    <button type="button" onClick={() => goToMode('register')} className={TEXT_BTN_CLASS}>
+                      Daftar
+                    </button>
+                  </p>
+                </form>
+              )}
+
+              {mode === 'register' && (
+                <form onSubmit={handleRegister} className="space-y-3.5">
+                  <div>
+                    <label htmlFor="reg-fullname" className={LABEL_CLASS}>
+                      Nama Lengkap
+                    </label>
+                    <input
+                      id="reg-fullname"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      enterKeyHint="next"
+                      readOnly={isRegistering}
+                      value={regFullName}
+                      onChange={(e) => setRegFullName(e.target.value)}
+                      placeholder="Nama lengkap Anda"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-username" className={LABEL_CLASS}>
+                      Username
+                    </label>
+                    <input
+                      id="reg-username"
+                      type="text"
+                      required
+                      minLength={3}
+                      maxLength={30}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      readOnly={isRegistering}
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                      placeholder="contoh: budi.santoso"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-email" className={LABEL_CLASS}>
+                      Email
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      inputMode="email"
+                      enterKeyHint="next"
+                      readOnly={isRegistering}
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="nama@gmail.com"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-password" className={LABEL_CLASS}>
+                      Password <span className="font-normal text-ink-soft">(minimal 6 karakter)</span>
+                    </label>
+                    <PasswordInput
+                      id="reg-password"
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={regPassword}
+                      onChange={setRegPassword}
+                      placeholder="Masukkan password"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-confirm" className={LABEL_CLASS}>
+                      Konfirmasi Password
+                    </label>
+                    <PasswordInput
+                      id="reg-confirm"
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={regConfirm}
+                      onChange={setRegConfirm}
+                      placeholder="Masukkan ulang password"
+                    />
+                  </div>
+
+                  <p className="text-xs text-ink-soft">
+                    Akun baru berlevel Member (hanya lihat). Admin dapat menaikkan level akun Anda.
+                  </p>
+
+                  <button
+                    type="submit"
+                    disabled={isRegistering || !supabase || !isSupabaseConfigured}
+                    aria-busy={isRegistering}
+                    className={PRIMARY_BTN_CLASS}
+                  >
+                    {isRegistering && <Spinner />}
+                    {isRegistering ? 'Mendaftarkan...' : 'Daftar'}
+                  </button>
+
+                  <button type="button" onClick={() => goToMode('login')} className={BACK_BTN_CLASS}>
+                    ← Sudah punya akun? Masuk
+                  </button>
+                </form>
+              )}
+
+              {mode === 'forgot' && (
+                <form onSubmit={handleForgotPassword} className="space-y-3.5">
+                  <div>
+                    <label htmlFor="reset-email" className={LABEL_CLASS}>
+                      Email Terdaftar
+                    </label>
+                    <input
+                      id="reset-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      inputMode="email"
+                      enterKeyHint="send"
+                      readOnly={isSendingReset}
+                      aria-describedby={describedBy}
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className={INPUT_CLASS}
+                    />
+                    <p className="mt-1.5 text-xs text-ink-soft">
+                      Kami akan mengirim tautan untuk membuat password baru ke email ini.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSendingReset || !supabase || !isSupabaseConfigured}
+                    aria-busy={isSendingReset}
+                    className={PRIMARY_BTN_CLASS}
+                  >
+                    {isSendingReset && <Spinner />}
+                    {isSendingReset ? 'Mengirim...' : 'Kirim Tautan Reset'}
+                  </button>
+
+                  <button type="button" onClick={() => goToMode('login')} className={BACK_BTN_CLASS}>
+                    ← Kembali ke halaman masuk
+                  </button>
+                </form>
+              )}
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting || !supabase || !isSupabaseConfigured}
-              className={PRIMARY_BTN_CLASS}
-            >
-              {isSubmitting ? 'Memproses masuk...' : 'Masuk'}
-            </button>
-
-            <p className="text-center text-sm text-ink-soft">
-              Belum punya akun?{' '}
-              <button
-                type="button"
-                onClick={() => goToMode('register')}
-                className="font-semibold text-brand hover:underline cursor-pointer"
-              >
-                Daftar
-              </button>
-            </p>
-          </form>
-        )}
-
-        {mode === 'register' && (
-          <form onSubmit={handleRegister} className="space-y-3 lg:space-y-3.5 2xl:space-y-4">
-            <div>
-              <label htmlFor="reg-fullname" className={LABEL_CLASS}>
-                Nama Lengkap
-              </label>
-              <input
-                id="reg-fullname"
-                type="text"
-                required
-                autoComplete="name"
-                value={regFullName}
-                onChange={(e) => setRegFullName(e.target.value)}
-                placeholder="Nama lengkap Anda"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-username" className={LABEL_CLASS}>
-                Username
-              </label>
-              <input
-                id="reg-username"
-                type="text"
-                required
-                minLength={3}
-                maxLength={30}
-                autoComplete="username"
-                value={regUsername}
-                onChange={(e) => setRegUsername(e.target.value)}
-                placeholder="contoh: budi.santoso"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-email" className={LABEL_CLASS}>
-                Email
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={regEmail}
-                onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="nama@email.com"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-password" className={LABEL_CLASS}>
-                Password
-              </label>
-              <PasswordInput
-                id="reg-password"
-                minLength={6}
-                autoComplete="new-password"
-                value={regPassword}
-                onChange={setRegPassword}
-                placeholder="Masukkan password"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-confirm" className={LABEL_CLASS}>
-                Konfirmasi Password
-              </label>
-              <PasswordInput
-                id="reg-confirm"
-                minLength={6}
-                autoComplete="new-password"
-                value={regConfirm}
-                onChange={setRegConfirm}
-                placeholder="Masukkan ulang password"
-              />
-            </div>
-
-            <p className="text-sm text-ink-soft">
-              Akun baru berlevel Member (hanya lihat). Admin dapat menaikkan level akun Anda.
-            </p>
-
-            <button
-              type="submit"
-              disabled={isRegistering || !supabase || !isSupabaseConfigured}
-              className={PRIMARY_BTN_CLASS}
-            >
-              {isRegistering ? 'Mendaftarkan...' : 'Daftar'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => goToMode('login')}
-              className="w-full py-2 text-sm font-semibold text-ink-soft hover:text-ink cursor-pointer"
-            >
-              ← Sudah punya akun? Masuk
-            </button>
-          </form>
-        )}
-
-        {mode === 'forgot' && (
-          <form onSubmit={handleForgotPassword} className="space-y-3 lg:space-y-3.5 2xl:space-y-4">
-            <div>
-              <label htmlFor="reset-email" className={LABEL_CLASS}>
-                Email Terdaftar
-              </label>
-              <input
-                id="reset-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="nama.staf@perusahaan.com"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSendingReset || !supabase || !isSupabaseConfigured}
-              className={PRIMARY_BTN_CLASS}
-            >
-              {isSendingReset ? 'Mengirim tautan...' : 'Kirim Tautan Reset Password'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => goToMode('login')}
-              className="w-full py-2 text-sm font-semibold text-ink-soft hover:text-ink cursor-pointer"
-            >
-              ← Kembali ke halaman login
-            </button>
-          </form>
-        )}
-
+            <p className="lg:hidden mt-4 text-center text-xs text-ink-soft">Khusus karyawan SD Plant</p>
+          </div>
         </div>
-      </section>
+      </main>
 
       {popup && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-slate-900/30 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="login-popup-title"
         >
           <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center shadow-lg">
-            <h2 className="text-lg font-bold mb-2">Perhatian</h2>
+            <h2 id="login-popup-title" className="font-display text-base font-bold mb-1.5">
+              Perhatian
+            </h2>
             <p className="text-sm text-ink-soft mb-5">{popup.message}</p>
             <button
               type="button"
+              autoFocus
               onClick={() => {
                 const target = popup.target;
                 setPopup(null);

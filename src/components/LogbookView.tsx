@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
+  AlignLeft,
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
+  ChevronDown,
   ClipboardList,
   Eye,
   FileSpreadsheet,
   FileText,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -69,6 +72,55 @@ const getKeteranganStatus = (log: StockLog): KeteranganStatus => {
   return log.type === 'MASUK' ? 'Masuk' : 'Keluar';
 };
 
+/** Menyusun laporan Material Keluar dalam teks biasa (.txt) */
+const buildKeluarTxt = (logs: StockLog[], periode: string): string => {
+  const line = '='.repeat(48);
+  const thin = '-'.repeat(48);
+  const printed = new Date().toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const rows = logs.map((log, i) =>
+    [
+      `${i + 1}. ${formatDateOnly(getLogDateKey(log))}`,
+      `   QCODE       : ${log.materialqcode || '-'}`,
+      `   Material    : ${log.materialName || '-'}`,
+      `   Stok Awal   : ${formatNumber(log.stockBefore)} ${log.materialUnit}`,
+      `   Dikeluarkan : -${formatNumber(log.quantity)} ${log.materialUnit}`,
+      `   Stok Akhir  : ${formatNumber(log.stockAfter)} ${log.materialUnit}`,
+      `   Pengambil   : ${log.party || '-'}`,
+      `   Area        : ${log.pic || '-'}`,
+      `   Penggunaan  : ${getUsageText(log) || '-'}`,
+    ].join('\n')
+  );
+
+  return [
+    'LAPORAN MATERIAL KELUAR',
+    `Periode : ${periode || 'Semua tanggal'}`,
+    `Dicetak : ${printed}`,
+    `Total   : ${logs.length} transaksi`,
+    line,
+    rows.join(`\n${thin}\n`),
+    line,
+  ].join('\n');
+};
+
+const downloadTextFile = (filename: string, content: string) => {
+  const blob = new Blob(['\uFEFF' + content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};
+
 function KeteranganBadge({ status }: { status: KeteranganStatus }) {
   if (status === 'Habis') {
     return (
@@ -101,7 +153,9 @@ export function LogbookView({
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
+  const [exporting, setExporting] = useState<'pdf' | 'excel' | 'txt' | null>(null);
+  // Di HP, panel cari/filter/unduh diringkas dan dibuka dengan sekali ketuk
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [detailLog, setDetailLog] = useState<StockLog | null>(null);
 
   // Lookup deskripsi material dari daftar material aktif maupun riwayat habis
@@ -202,7 +256,7 @@ export function LogbookView({
     }
   };
 
-  const handleExport = async (kind: 'pdf' | 'excel') => {
+  const handleExport = async (kind: 'pdf' | 'excel' | 'txt') => {
     if (keluarLogs.length === 0 || exporting) return;
     setExporting(kind);
     try {
@@ -210,8 +264,15 @@ export function LogbookView({
         const periode =
           dateFrom || dateTo ? `${dateFrom || 'awal'} s/d ${dateTo || 'sekarang'}` : '';
         await exportKeluarToPdf(keluarLogs, { periode });
-      } else {
+      } else if (kind === 'excel') {
         await exportKeluarToExcel(keluarLogs);
+      } else {
+        const periode =
+          dateFrom || dateTo ? `${dateFrom || 'awal'} s/d ${dateTo || 'sekarang'}` : '';
+        downloadTextFile(
+          `material-keluar-${toDateKey(new Date())}.txt`,
+          buildKeluarTxt(keluarLogs, periode)
+        );
       }
     } catch (err) {
       console.error(err);
@@ -272,7 +333,61 @@ export function LogbookView({
   return (
     <div className="space-y-4">
       {/* Filter Controls Card */}
-      <div className="p-4 rounded-2xl bg-surface border border-line space-y-3.5">
+      <div className="rounded-2xl bg-surface border border-line">
+        {/* Ringkasan (HP): ketuk untuk membuka cari, filter, dan unduh */}
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="logbook-filters"
+          className="md:hidden w-full flex items-center justify-between gap-3 px-4 min-h-[48px] text-left rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <SlidersHorizontal className="w-4 h-4 shrink-0 text-ink-soft" aria-hidden="true" />
+            <span className="flex items-center gap-1.5 text-sm">
+              {(
+                [
+                  ['SEMUA', 'Semua'],
+                  ['MASUK', 'Masuk'],
+                  ['KELUAR', 'Keluar'],
+                ] as const
+              ).map(([value, label], i) => (
+                <Fragment key={value}>
+                  {i > 0 && (
+                    <span className="text-ink-soft" aria-hidden="true">
+                      ·
+                    </span>
+                  )}
+                  <span
+                    className={
+                      typeFilter === value ? 'font-bold text-brand' : 'font-medium text-ink-soft'
+                    }
+                  >
+                    {label}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
+            {(searchQuery || dateFrom || dateTo) && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-brand shrink-0"
+                aria-label="Ada filter aktif"
+              />
+            )}
+          </span>
+          <span className="flex items-center gap-2 text-xs text-ink-soft tabular-nums shrink-0">
+            {filteredLogs.length} data
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-150 ${filtersOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+
+        <div
+          id="logbook-filters"
+          className={`${filtersOpen ? 'block border-t border-line md:border-t-0' : 'hidden'} md:block p-4 space-y-3.5`}
+        >
         <div className="flex flex-col lg:flex-row gap-2.5">
           {/* Search */}
           <div className="relative flex-1">
@@ -349,6 +464,16 @@ export function LogbookView({
                 <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>{exporting === 'excel' ? 'Membuat Excel...' : 'Excel Keluar'}</span>
               </button>
+              <button
+                type="button"
+                disabled={keluarLogs.length === 0 || exporting !== null}
+                onClick={() => handleExport('txt')}
+                title={`Unduh ${keluarLogs.length} data material keluar (TXT)`}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border border-line bg-surface text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <AlignLeft className="w-4 h-4 shrink-0 text-ink-soft" aria-hidden="true" />
+                <span>{exporting === 'txt' ? 'Membuat TXT...' : 'TXT Keluar'}</span>
+              </button>
             </div>
           )}
         </div>
@@ -423,6 +548,7 @@ export function LogbookView({
               Keluar: {totalKeluar}
             </span>
           </div>
+        </div>
         </div>
       </div>
 
