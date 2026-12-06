@@ -85,6 +85,134 @@ const SUB_ITEMS: { tab: NavTab; label: string; Icon: typeof ArrowDownLeft; iconC
   { tab: 'outgoing', label: 'Material Keluar', Icon: ArrowUpRight, iconClass: 'text-crit' },
 ];
 
+const MATERIAL_TABS: NavTab[] = ['materials', 'incoming', 'outgoing'];
+
+interface MobileBottomNavProps {
+  activeTab: NavTab;
+  isStaffLevel: boolean;
+  criticalCount: number;
+  depletedCount: number;
+  onTabChange: (tab: NavTab) => void;
+  onCatat: () => void;
+  onOpenMenu: () => void;
+}
+
+/**
+ * Navigasi bawah khusus HP (<768px): 4-5 tujuan utama yang mudah dijangkau satu tangan.
+ * Menu lain (Masuk/Keluar, Kelola User, Log Aktivitas, dll.) tetap ada di drawer lewat tombol Menu.
+ */
+function MobileBottomNav({
+  activeTab,
+  isStaffLevel,
+  criticalCount,
+  depletedCount,
+  onTabChange,
+  onCatat,
+  onOpenMenu,
+}: MobileBottomNavProps) {
+  const itemBase =
+    'relative w-full min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand';
+
+  const tabItem = (
+    id: NavTab,
+    label: string,
+    Icon: typeof LayoutDashboard,
+    active: boolean,
+    badge = 0,
+    badgeClass = 'bg-warn'
+  ) => (
+    <li key={id}>
+      <button
+        type="button"
+        onClick={() => onTabChange(id)}
+        aria-current={active ? 'page' : undefined}
+        className={`${itemBase} ${active ? 'text-brand font-semibold' : 'text-ink-soft font-medium'}`}
+      >
+        <span className="relative">
+          <Icon className="w-5 h-5" aria-hidden="true" />
+          {badge > 0 && (
+            <span
+              className={`absolute -top-0.5 -right-1 w-2 h-2 rounded-full ring-2 ring-surface ${badgeClass}`}
+              aria-label={`${badge} perlu perhatian`}
+            />
+          )}
+        </span>
+        <span>{label}</span>
+      </button>
+    </li>
+  );
+
+  const menuItem = (
+    <li key="menu">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-haspopup="dialog"
+        className={`${itemBase} text-ink-soft font-medium`}
+      >
+        <Menu className="w-5 h-5" aria-hidden="true" />
+        <span>Menu</span>
+      </button>
+    </li>
+  );
+
+  return (
+    <nav
+      aria-label="Navigasi bawah"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-line pb-[env(safe-area-inset-bottom)]"
+    >
+      <ul className={`grid ${isStaffLevel ? 'grid-cols-5' : 'grid-cols-4'}`}>
+        {isStaffLevel ? (
+          <>
+            {tabItem('dashboard', 'Beranda', LayoutDashboard, activeTab === 'dashboard')}
+            {tabItem(
+              'materials',
+              'Material',
+              Boxes,
+              MATERIAL_TABS.includes(activeTab),
+              criticalCount
+            )}
+            <li key="catat">
+              <button
+                type="button"
+                onClick={onCatat}
+                className={`${itemBase} text-ink font-semibold`}
+              >
+                <span className="w-12 h-7 rounded-full bg-brand text-brand-ink flex items-center justify-center">
+                  <Plus className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span>Catat</span>
+              </button>
+            </li>
+            {tabItem('logbook', 'Logbook', ClipboardList, activeTab === 'logbook')}
+            {menuItem}
+          </>
+        ) : (
+          <>
+            {tabItem('materials', 'Material', Boxes, activeTab === 'materials')}
+            {tabItem('depleted', 'Habis', PackageX, activeTab === 'depleted', depletedCount, 'bg-out')}
+            {tabItem('profile', 'Profil', UserRound, activeTab === 'profile')}
+            {menuItem}
+          </>
+        )}
+      </ul>
+    </nav>
+  );
+}
+
+// Perbaikan umum untuk layar sentuh:
+// - font input 16px di HP agar iOS tidak otomatis zoom saat kolom diketik
+// - touch-action: menghilangkan jeda ketuk dan zoom ganda pada tombol
+const MOBILE_BASE_CSS = `
+html { -webkit-text-size-adjust: 100%; }
+button, a, [role="button"], summary, label { touch-action: manipulation; }
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea { font-size: 16px !important; }
+}
+`;
+
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 
 export function AppShell({
@@ -301,6 +429,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      <style>{MOBILE_BASE_CSS}</style>
       {/* Unified Top Header Bar */}
       <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-line flex items-center">
         {/* Bagian Kiri Header (Garis 3 Mobile + Logo & Nama Perusahaan) */}
@@ -313,7 +442,7 @@ export function AppShell({
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Buka Menu"
-            className="lg:hidden w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-ink-soft hover:bg-surface-2 cursor-pointer shrink-0"
+            className="hidden md:flex lg:hidden w-9 h-9 -ml-1 rounded-xl items-center justify-center text-ink-soft hover:bg-surface-2 cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -370,7 +499,7 @@ export function AppShell({
           </div>
 
           {isStaffLevel && (
-          <div className="hidden lg:flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => (onChooseTransaction ? onChooseTransaction() : onOpenTransaction('MASUK'))}
@@ -565,18 +694,16 @@ export function AppShell({
         </div>
       )}
 
-      {/* Tombol bulat Catat (+) di kanan bawah (HP) */}
-      {isStaffLevel && (
-        <button
-          type="button"
-          onClick={() => (onChooseTransaction ? onChooseTransaction() : onOpenTransaction('MASUK'))}
-          aria-label="Catat transaksi"
-          title="Catat Transaksi"
-          className="lg:hidden fixed bottom-5 right-4 z-30 w-14 h-14 rounded-full bg-brand text-brand-ink shadow-lg shadow-black/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer mb-[env(safe-area-inset-bottom)]"
-        >
-          <Plus className="w-7 h-7" aria-hidden="true" />
-        </button>
-      )}
+      {/* Navigasi bawah (HP) */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        isStaffLevel={isStaffLevel}
+        criticalCount={criticalCount}
+        depletedCount={depletedCount}
+        onTabChange={onTabChange}
+        onCatat={() => (onChooseTransaction ? onChooseTransaction() : onOpenTransaction('MASUK'))}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+      />
 
       {/* Main Content Area */}
       <div
@@ -584,7 +711,7 @@ export function AppShell({
           sidebarCollapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64'
         } flex flex-col min-w-0 transition-[padding] duration-200`}
       >
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-3.5 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 md:pb-8 lg:px-8 lg:pt-7 lg:pb-10 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>

@@ -368,7 +368,7 @@ export function MaterialTransactionsView({
       'Satuan',
       cfg.partyLabel,
       cfg.picLabel,
-      'Penggunaan / Keterangan',
+      type === 'MASUK' ? 'Keterangan' : 'Penggunaan',
     ];
 
     const csvLines = [
@@ -467,7 +467,7 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
               <th style="text-align:center;">Stok Akhir</th>
               <th>${escapeHtml(cfg.partyLabel)}</th>
               <th>${escapeHtml(cfg.picLabel)}</th>
-              <th>Penggunaan / Keterangan</th>
+              <th>${type === 'MASUK' ? 'Keterangan' : 'Penggunaan'}</th>
             </tr>
           </thead>
           <tbody>${tableRows}</tbody>
@@ -847,11 +847,8 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
     );
   };
 
-  const detailUsageText = detailLog
-    ? detailLog.type === 'MASUK'
-      ? (detailLog.notes || '').trim()
-      : cleanNotes(detailLog)
-    : '';
+  // "Penggunaan" hanya relevan untuk Material Keluar
+  const detailUsageText = detailLog && detailLog.type === 'KELUAR' ? cleanNotes(detailLog) : '';
 
   const detailMaterial = detailLog ? materialsById.get(detailLog.materialId) : undefined;
 
@@ -1172,12 +1169,14 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
                 </dd>
               </div>
 
-              <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Penggunaan</dt>
-                <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
-                  {detailUsageText || '-'}
-                </dd>
-              </div>
+              {detailLog.type === 'KELUAR' && (
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Penggunaan</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right break-words">
+                    {detailUsageText || '-'}
+                  </dd>
+                </div>
+              )}
 
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
                 <dt className="text-slate-500 dark:text-slate-400 shrink-0">Stok Awal</dt>
@@ -1484,10 +1483,9 @@ const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
                 { label: 'Jumlah', value: `${cfg.sign}${fmt(deleting.quantity)} ${deleting.materialUnit}` },
                 { label: cfg.partyLabel, value: deleting.party || '-' },
                 { label: cfg.picLabel, value: deleting.pic || '-' },
-                {
-                  label: 'Penggunaan',
-                  value: (deleting.type === 'MASUK' ? (deleting.notes || '').trim() : cleanNotes(deleting)) || '-',
-                },
+                ...(deleting.type === 'KELUAR'
+                  ? [{ label: 'Penggunaan', value: cleanNotes(deleting) || '-' }]
+                  : []),
               ].map((row) => (
                 <div key={row.label} className="px-3.5 py-2 flex items-start justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 shrink-0">{row.label}</dt>

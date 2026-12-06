@@ -224,7 +224,7 @@ export function LogbookView({
   const totalMasuk = filteredLogs.filter((l) => l.type === 'MASUK').length;
   const totalKeluar = filteredLogs.filter((l) => l.type === 'KELUAR').length;
 
-  /** Tombol pop-up ringkas untuk melihat Sumber / Pemohon & Penggunaan */
+  /** Tombol pop-up ringkas untuk melihat detail Sumber / Pemohon */
   const renderPartyPopupButton = (log: StockLog, fullWidth = false) => {
     const isMasuk = log.type === 'MASUK';
     return (
@@ -610,7 +610,7 @@ export function LogbookView({
         </>
       )}
 
-      {/* Pop-up Detail Sumber / Pemohon & Penggunaan */}
+      {/* Pop-up Detail Sumber / Pemohon */}
       {detailLog && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
@@ -680,7 +680,7 @@ export function LogbookView({
                 )}
               </div>
 
-              {/* Detail Sumber / Pemohon, PIC & Penggunaan */}
+              {/* Detail Sumber / Pemohon, PIC, dan stok */}
               <dl className="rounded-xl border border-slate-200/80 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800">
                 {detailRows.map((row) => (
                   <div

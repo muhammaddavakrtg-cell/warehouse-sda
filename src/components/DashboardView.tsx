@@ -37,7 +37,7 @@ const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 const PANEL = 'rounded-xl bg-surface border border-line overflow-hidden';
 const ROW = 'px-4 py-2.5 hover:bg-surface-2 transition-colors';
-const TEXT_LINK = `inline-flex items-center gap-1 h-8 px-1 text-xs font-semibold text-brand hover:underline whitespace-nowrap shrink-0 cursor-pointer rounded ${FOCUS_RING}`;
+const TEXT_LINK = `inline-flex items-center gap-1 h-9 sm:h-8 px-1 text-xs font-semibold text-brand hover:underline whitespace-nowrap shrink-0 cursor-pointer rounded ${FOCUS_RING}`;
 
 /* ------------------------------------------------------------------ */
 /* Komponen kecil yang dipakai ulang                                  */
@@ -295,7 +295,7 @@ export function DashboardView({
                           type="button"
                           onClick={() => onQuickTransaction('MASUK', item.id)}
                           aria-label={`Restock ${item.name}`}
-                          className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border border-line text-brand hover:bg-brand-soft transition-colors whitespace-nowrap shrink-0 cursor-pointer ${FOCUS_RING}`}
+                          className={`inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3 rounded-lg text-xs font-semibold border border-line text-brand hover:bg-brand-soft transition-colors whitespace-nowrap shrink-0 cursor-pointer ${FOCUS_RING}`}
                         >
                           <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Restock</span>
