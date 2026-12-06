@@ -92,13 +92,16 @@ export function TransactionModal({
 
   const isInsufficient = projectedStock < 0;
 
+  
   const isFormValid =
     Boolean(selectedMaterial) &&
     Number.isFinite(parsedQty) &&
     parsedQty > 0 &&
     !isInsufficient &&
     party.trim().length > 0 &&
-    pic.trim().length > 0;
+    pic.trim().length > 0 &&
+    notes.trim().length > 0;
+
 
   const adjustQuantity = (delta: number) => {
     const base = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 0;
@@ -152,18 +155,20 @@ export function TransactionModal({
       setErrorMsg('Nama pengambil wajib diisi.');
       return;
     }
+    
     if (!pic.trim()) {
       setErrorMsg('Area penggunaan wajib diisi.');
       return;
     }
-    }
-    if (!pic.trim()) {
+
+    if (!notes.trim()) {
       setErrorMsg('Penggunaan wajib diisi.');
       return;
     }
 
     setConfirmOpen(true);
   };
+
 
   return (
     <div
@@ -376,26 +381,28 @@ export function TransactionModal({
             </div>
           </div>
 
+          
           <div>
             <label
               htmlFor="tx-notes"
               className="block text-xs font-bold text-ink-soft mb-1"
             >
-              Penggunaan
+              Penggunaan *
             </label>
             <input
-              id="tx-pic"
-                type="text"
-                required
-                value={pic}
-                onChange={(e) => {
-                  setPic(e.target.value);
-                  setErrorMsg('');
-                }}
-              placeholder="Opsional (contoh: perbaikan pompa, penggantian sensor)"
+              id="tx-notes"
+              type="text"
+              required
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setErrorMsg('');
+              }}
+              placeholder="Contoh: Perbaikan pompa, penggantian sensor"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-line bg-surface-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
+
 
           {errorMsg && (
             <div
