@@ -156,6 +156,11 @@ export function TransactionModal({
       setErrorMsg('Area penggunaan wajib diisi.');
       return;
     }
+    }
+    if (!pic.trim()) {
+      setErrorMsg('Penggunaan wajib diisi.');
+      return;
+    }
 
     setConfirmOpen(true);
   };
@@ -379,10 +384,14 @@ export function TransactionModal({
               Penggunaan
             </label>
             <input
-              id="tx-notes"
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              id="tx-pic"
+                type="text"
+                required
+                value={pic}
+                onChange={(e) => {
+                  setPic(e.target.value);
+                  setErrorMsg('');
+                }}
               placeholder="Opsional (contoh: perbaikan pompa, penggantian sensor)"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-line bg-surface-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             />
